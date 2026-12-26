@@ -1,0 +1,72 @@
+/* Konfigurasi: isi URL dan anon key dari project Supabase Anda. Jangan pernah memasukkan service_role key ke website. */
+const SUPABASE_URL = "https://ukbmzgrpwvtouvcucimb.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_qO1Z2AX8QPqa_4kdNz7F_g_NSDrXQ8g";
+const configured = SUPABASE_URL.startsWith("https://") && !SUPABASE_URL.includes("ISI_");
+const db = configured ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
+
+let currentUser = null, members = [], branches = [], events = [], photos = [];
+const $ = s => document.querySelector(s);
+const escapeHTML = s => String(s ?? "").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const dateText = d => d ? new Date(d+"T00:00:00").toLocaleDateString("id-ID",{day:"numeric",month:"long",year:"numeric"}) : "Tanggal belum diisi";
+
+function go(view){document.querySelectorAll(".view").forEach(x=>x.classList.toggle("active",x.id==="view-"+view));document.querySelectorAll(".nav-link").forEach(x=>x.classList.toggle("active",x.dataset.view===view));window.scrollTo({top:0,behavior:"smooth"});}
+document.querySelectorAll("[data-view]").forEach(b=>b.addEventListener("click",()=>go(b.dataset.view)));
+document.querySelectorAll("[data-go]").forEach(b=>b.addEventListener("click",()=>go(b.dataset.go)));
+
+function demoData(){
+  members=[{id:"demo1",full_name:"Contoh Leluhur",nickname:"",birth_date:null,death_date:null,life_status:"unknown",branch_id:"demo",biography:"Profil contoh. Ganti dengan data keluarga Anda.",photo_url:null,father_id:null,mother_id:null},
+  {id:"demo2",full_name:"Contoh Anggota",nickname:"",birth_date:null,death_date:null,life_status:"living",branch_id:"demo",biography:"Tambahkan cerita kehidupan, pekerjaan, pendidikan, dan kenangan.",photo_url:null,father_id:"demo1",mother_id:null}];
+  branches=[{id:"demo",name:"Cabang contoh"}];events=[];photos=[];
+}
+async function loadData(){
+  if(!db){demoData();renderAll();return;}
+  const [m,b,e,p]=await Promise.all([
+    db.from("members").select("*").order("full_name"),
+    db.from("branches").select("*").order("name"),
+    db.from("events").select("*").order("event_date",{ascending:false}),
+    db.from("gallery").select("*").order("created_at",{ascending:false})
+  ]);
+  if(m.error||b.error||e.error||p.error){console.error(m.error||b.error||e.error||p.error);demoData();showNotice("Database belum siap atau belum memiliki izin baca. Periksa panduan instalasi.");}
+  else {members=m.data||[];branches=b.data||[];events=e.data||[];photos=p.data||[];}
+  renderAll();
+}
+function renderAll(){
+  $("#stats").innerHTML=`<div class="stat"><strong>${members.length}</strong><span>Anggota tercatat</span></div><div class="stat"><strong>${branches.length}</strong><span>Cabang keluarga</span></div><div class="stat"><strong>${events.length}</strong><span>Dokumentasi event</span></div>`;
+  $("#member-grid").innerHTML=members.map(m=>`<article class="member-card"><div class="avatar">${m.photo_url?`<img class="avatar" src="${escapeHTML(m.photo_url)}" alt="">`:"♙"}</div><div><h3>${escapeHTML(m.full_name)}</h3><p>${m.birth_date?dateText(m.birth_date):"Tanggal lahir belum diisi"}${m.death_date?" – "+dateText(m.death_date):""}</p><p>${escapeHTML(branches.find(b=>b.id===m.branch_id)?.name||"Cabang belum ditentukan")}</p></div></article>`).join("")||'<div class="empty-state">Belum ada anggota yang ditambahkan.</div>';
+  const opts=branches.map(b=>`<option value="${escapeHTML(b.id)}">${escapeHTML(b.name)}</option>`).join("");
+  $("#branch-filter").innerHTML='<option value="">Semua cabang</option>'+opts;$("#tree-branch").innerHTML='<option value="">Pilih cabang keluarga</option>'+opts;
+  $("#event-list").innerHTML=events.map(e=>`<article class="event-card"><div class="event-date">${dateText(e.event_date)}</div><h3>${escapeHTML(e.title)}</h3><p>${escapeHTML(e.location||"Lokasi belum ditentukan")}</p><p>${escapeHTML(e.description||"")}</p></article>`).join("")||'<div class="empty-state">Belum ada event keluarga.</div>';
+  $("#gallery-grid").innerHTML=photos.map(p=>`<div class="gallery-item">${p.image_url?`<img src="${escapeHTML(p.image_url)}" alt="">`:""}<span>${escapeHTML(p.caption||"Kenangan keluarga")}</span></div>`).join("")||'<div class="empty-state">Belum ada foto di galeri.</div>';
+  renderTree();
+}
+function renderTree(){
+  const id=$("#tree-branch").value;const area=$("#tree-area");if(!id){area.innerHTML='<div class="empty-state">Pilih cabang keluarga untuk melihat silsilah.</div>';return;}
+  const list=members.filter(m=>m.branch_id===id);if(!list.length){area.innerHTML='<div class="empty-state">Belum ada anggota pada cabang ini.</div>';return;}
+  const roots=list.filter(m=>!m.father_id&&!m.mother_id);const rootIds=new Set(roots.map(x=>x.id));
+  const node=m=>`<div class="tree-node"><b>${escapeHTML(m.full_name)}</b><small>${m.birth_date?new Date(m.birth_date).getFullYear():""}${m.death_date?" – "+new Date(m.death_date).getFullYear():""}</small></div>`;
+  const rootNodes=roots.length?roots:list.filter(m=>!list.some(p=>p.id===m.father_id||p.id===m.mother_id));
+  let html=`<div class="tree-level">${rootNodes.map(node).join("")}</div><div class="tree-connector">│<br>↓</div>`;
+  const children=list.filter(m=>m.father_id||m.mother_id);html+=children.length?`<div class="tree-level">${children.map(node).join("")}</div>`:'<div class="empty-state">Tambahkan hubungan orang tua pada profil anggota untuk membangun generasi berikutnya.</div>';
+  area.innerHTML=html;
+}
+$("#tree-branch").addEventListener("change",renderTree);
+$("#member-search").addEventListener("input",e=>{const q=e.target.value.toLowerCase();document.querySelectorAll(".member-card").forEach(c=>c.style.display=c.textContent.toLowerCase().includes(q)?"":"none");});
+$("#branch-filter").addEventListener("change",e=>{const id=e.target.value;document.querySelectorAll(".member-card").forEach((c,i)=>c.style.display=!id||members[i]?.branch_id===id?"":"none");});
+function showNotice(msg){console.info(msg);}
+function openModal(title,html){$("#modal-title").textContent=title;$("#modal-content").innerHTML=html;$("#modal").showModal();}
+function requireAdmin(){if(!currentUser){$("#auth-modal").showModal();return false;}return true;}
+$("#admin-button").addEventListener("click",async()=>{if(currentUser){if(confirm("Keluar dari akun admin?")){await db.auth.signOut();currentUser=null;document.body.classList.remove("is-admin");$("#admin-button").textContent="Masuk Admin";}}else $("#auth-modal").showModal();});
+$("#cancel-login").addEventListener("click",()=>$("#auth-modal").close());
+$("#login-form").addEventListener("submit",async e=>{e.preventDefault();if(!db){$("#login-message").textContent="Hubungkan Supabase terlebih dahulu. Lihat README.";return;}const {data,error}=await db.auth.signInWithPassword({email:$("#login-email").value,password:$("#login-password").value});if(error){$("#login-message").textContent=error.message;return;}currentUser=data.user;document.body.classList.add("is-admin");$("#admin-button").textContent="Keluar Admin";$("#auth-modal").close();await loadData();});
+async function refreshSession(){if(!db)return;const {data}=await db.auth.getSession();currentUser=data.session?.user||null;if(currentUser){document.body.classList.add("is-admin");$("#admin-button").textContent="Keluar Admin";}}
+function memberForm(){if(!requireAdmin())return;openModal("Tambah anggota",`<form id="member-form" class="data-form"><label>Nama lengkap *<input name="full_name" required></label><div class="form-row"><label>Nama panggilan<input name="nickname"></label><label>Status kehidupan<select name="life_status"><option value="living">Masih hidup</option><option value="deceased">Sudah meninggal</option><option value="unknown">Belum diketahui</option></select></label></div><div class="form-row"><label>Tempat lahir<input name="birth_place"></label><label>Tanggal lahir<input type="date" name="birth_date"></label></div><div class="form-row"><label>Tanggal meninggal<input type="date" name="death_date"></label><label>Cabang keluarga<select name="branch_id">${branches.map(b=>`<option value="${b.id}">${escapeHTML(b.name)}</option>`).join("")}</select></label></div><div class="form-row"><label>Ayah<select name="father_id"><option value="">Belum ditentukan</option>${members.map(m=>`<option value="${m.id}">${escapeHTML(m.full_name)}</option>`).join("")}</select></label><label>Ibu<select name="mother_id"><option value="">Belum ditentukan</option>${members.map(m=>`<option value="${m.id}">${escapeHTML(m.full_name)}</option>`).join("")}</select></label></div><label>Biografi / cerita kehidupan<textarea name="biography"></textarea></label><label>Keterangan tambahan<textarea name="notes"></textarea></label><label>Foto profil<input type="file" name="photo" accept="image/*"></label><div class="form-actions"><button type="button" class="outline-btn" onclick="document.querySelector('#modal').close()">Batal</button><button class="primary-btn">Simpan anggota</button></div><p class="form-message"></p></form>`);
+  $("#member-form").addEventListener("submit",saveMember);
+}
+async function saveMember(e){e.preventDefault();const f=e.currentTarget,fd=new FormData(f),photo=fd.get("photo");let photo_url=null;if(photo?.size){const path=`members/${crypto.randomUUID()}-${photo.name.replace(/[^a-zA-Z0-9.-]/g,"_")}`;const up=await db.storage.from("family-photos").upload(path,photo);if(up.error){f.querySelector(".form-message").textContent=up.error.message;return;}photo_url=db.storage.from("family-photos").getPublicUrl(path).data.publicUrl;}
+  const row={full_name:fd.get("full_name"),nickname:fd.get("nickname"),life_status:fd.get("life_status"),birth_place:fd.get("birth_place"),birth_date:fd.get("birth_date")||null,death_date:fd.get("death_date")||null,branch_id:fd.get("branch_id")||null,father_id:fd.get("father_id")||null,mother_id:fd.get("mother_id")||null,biography:fd.get("biography"),notes:fd.get("notes"),photo_url};
+  const {error}=await db.from("members").insert(row);if(error){f.querySelector(".form-message").textContent=error.message;return;}$("#modal").close();await loadData();}
+$("#add-member").addEventListener("click",memberForm);
+$("#add-branch").addEventListener("click",()=>{if(!requireAdmin())return;openModal("Tambah cabang keluarga",`<form id="branch-form" class="data-form"><label>Nama cabang *<input name="name" required placeholder="Contoh: Keturunan H. Ahmad"></label><label>Keterangan<textarea name="description"></textarea></label><div class="form-actions"><button class="primary-btn">Simpan cabang</button></div><p class="form-message"></p></form>`);$("#branch-form").addEventListener("submit",async e=>{e.preventDefault();const fd=new FormData(e.currentTarget);const {error}=await db.from("branches").insert({name:fd.get("name"),description:fd.get("description")});if(error){e.currentTarget.querySelector(".form-message").textContent=error.message;return;}$("#modal").close();await loadData();});});
+$("#add-event").addEventListener("click",()=>{if(!requireAdmin())return;openModal("Tambah event keluarga",`<form id="event-form" class="data-form"><label>Nama acara *<input name="title" required></label><div class="form-row"><label>Tanggal<input type="date" name="event_date"></label><label>Lokasi<input name="location"></label></div><label>Deskripsi<textarea name="description"></textarea></label><div class="form-actions"><button class="primary-btn">Simpan event</button></div><p class="form-message"></p></form>`);$("#event-form").addEventListener("submit",async e=>{e.preventDefault();const fd=new FormData(e.currentTarget);const {error}=await db.from("events").insert({title:fd.get("title"),event_date:fd.get("event_date")||null,location:fd.get("location"),description:fd.get("description")});if(error){e.currentTarget.querySelector(".form-message").textContent=error.message;return;}$("#modal").close();await loadData();});});
+$("#add-photo").addEventListener("click",()=>{if(!requireAdmin())return;openModal("Tambah foto galeri",`<form id="photo-form" class="data-form"><label>Keterangan foto<input name="caption"></label><label>Foto *<input type="file" name="photo" accept="image/*" required></label><div class="form-actions"><button class="primary-btn">Unggah foto</button></div><p class="form-message"></p></form>`);$("#photo-form").addEventListener("submit",async e=>{e.preventDefault();const fd=new FormData(e.currentTarget),file=fd.get("photo"),path=`gallery/${crypto.randomUUID()}-${file.name.replace(/[^a-zA-Z0-9.-]/g,"_")}`;const up=await db.storage.from("family-photos").upload(path,file);if(up.error){e.currentTarget.querySelector(".form-message").textContent=up.error.message;return;}const url=db.storage.from("family-photos").getPublicUrl(path).data.publicUrl;const {error}=await db.from("gallery").insert({caption:fd.get("caption"),image_url:url});if(error){e.currentTarget.querySelector(".form-message").textContent=error.message;return;}$("#modal").close();await loadData();});});
+(async()=>{await refreshSession();await loadData();})();

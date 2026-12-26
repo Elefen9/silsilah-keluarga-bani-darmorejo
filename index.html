@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow,noarchive">
+  <meta name="googlebot" content="noindex,nofollow,noarchive">
+  <meta name="theme-color" content="#263b35">
+  <title>Silsilah Keluarga</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#"><span class="brand-mark">✳</span><span><b id="family-title">Silsilah Keluarga</b><small>Sejarah · Keturunan · Kenangan</small></span></a>
+    <nav>
+      <button class="nav-link active" data-view="home">Beranda</button>
+      <button class="nav-link" data-view="members">Anggota</button>
+      <button class="nav-link" data-view="tree">Silsilah</button>
+      <button class="nav-link" data-view="events">Event</button>
+      <button class="nav-link" data-view="gallery">Galeri</button>
+    </nav>
+    <button id="admin-button" class="outline-btn">Masuk Admin</button>
+  </header>
+
+  <main>
+    <section id="view-home" class="view active">
+      <div class="hero">
+        <div class="hero-copy">
+          <p class="eyebrow">ARSIP DIGITAL KELUARGA</p>
+          <h1>Mengenal akar,<br><em>merawat kenangan.</em></h1>
+          <p class="hero-desc">Tempat menyimpan silsilah, cerita kehidupan, dan momen berharga keluarga lintas generasi.</p>
+          <button class="primary-btn" data-go="tree">Jelajahi silsilah <span>↗</span></button>
+        </div>
+        <div class="hero-art"><div class="sun"></div><div class="tree-illustration">♧</div><div class="art-note">Satu keluarga,<br>banyak cerita.</div></div>
+      </div>
+      <div class="stats" id="stats"></div>
+      <div class="section-heading"><div><p class="eyebrow">MULAI MENJELAJAH</p><h2>Ruang keluarga</h2></div></div>
+      <div class="feature-grid">
+        <button class="feature-card" data-go="members"><span>♙</span><b>Anggota keluarga</b><small>Kenali nama dan cerita setiap anggota.</small></button>
+        <button class="feature-card" data-go="tree"><span>⌘</span><b>Pohon silsilah</b><small>Telusuri hubungan antar generasi.</small></button>
+        <button class="feature-card" data-go="events"><span>✳</span><b>Acara keluarga</b><small>Reuni dan pertemuan keluarga.</small></button>
+        <button class="feature-card" data-go="gallery"><span>▧</span><b>Galeri kenangan</b><small>Dokumentasi foto dan cerita.</small></button>
+      </div>
+    </section>
+
+    <section id="view-members" class="view">
+      <div class="page-heading"><div><p class="eyebrow">DATABASE KELUARGA</p><h1>Anggota keluarga</h1><p>Profil, perjalanan hidup, dan hubungan keluarga.</p></div><button class="primary-btn admin-only" id="add-member">+ Tambah anggota</button></div>
+      <div class="toolbar"><input id="member-search" placeholder="Cari nama anggota..."><select id="branch-filter"><option value="">Semua cabang</option></select></div>
+      <div id="member-grid" class="member-grid"></div>
+    </section>
+
+    <section id="view-tree" class="view">
+      <div class="page-heading"><div><p class="eyebrow">HUBUNGAN ANTAR GENERASI</p><h1>Pohon silsilah</h1><p>Pilih cabang untuk menelusuri garis keturunan.</p></div><button class="primary-btn admin-only" id="add-branch">+ Tambah cabang</button></div>
+      <div class="toolbar"><select id="tree-branch"><option value="">Pilih cabang keluarga</option></select></div>
+      <div id="tree-area" class="tree-area"><div class="empty-state">Pilih cabang keluarga untuk melihat silsilah.</div></div>
+      <p class="hint">Catatan: tampilan pohon akan berkembang otomatis berdasarkan hubungan orang tua, pasangan, dan anak yang diinput admin.</p>
+    </section>
+
+    <section id="view-events" class="view">
+      <div class="page-heading"><div><p class="eyebrow">AGENDA & DOKUMENTASI</p><h1>Event keluarga</h1><p>Reuni, pertemuan, pernikahan, dan momen bersama.</p></div><button class="primary-btn admin-only" id="add-event">+ Tambah event</button></div>
+      <div id="event-list" class="event-grid"></div>
+    </section>
+
+    <section id="view-gallery" class="view">
+      <div class="page-heading"><div><p class="eyebrow">ALBUM BERSAMA</p><h1>Galeri kenangan</h1><p>Kumpulan foto anggota dan kegiatan keluarga.</p></div><button class="primary-btn admin-only" id="add-photo">+ Tambah foto</button></div>
+      <div id="gallery-grid" class="gallery-grid"></div>
+    </section>
+  </main>
+
+  <footer><span>✳ Silsilah Keluarga</span><span>Arsip yang tumbuh bersama generasi.</span></footer>
+
+  <dialog id="modal">
+    <form method="dialog" class="modal-head"><div><p class="eyebrow" id="modal-eyebrow">FORMULIR</p><h2 id="modal-title">Tambah data</h2></div><button class="close-btn" aria-label="Tutup">×</button></form>
+    <div id="modal-content"></div>
+  </dialog>
+
+  <dialog id="auth-modal">
+    <form id="login-form" class="form-stack">
+      <div><p class="eyebrow">AREA PENGELOLA</p><h2>Masuk sebagai admin</h2><p class="muted">Gunakan akun admin keluarga yang telah didaftarkan.</p></div>
+      <label>Email<input type="email" id="login-email" required autocomplete="username"></label>
+      <label>Kata sandi<input type="password" id="login-password" required autocomplete="current-password"></label>
+      <div class="form-actions"><button type="button" class="outline-btn" id="cancel-login">Batal</button><button class="primary-btn">Masuk</button></div>
+      <p id="login-message" class="form-message"></p>
+    </form>
+  </dialog>
+
+  <script src="app.js"></script>
+</body>
+</html>
