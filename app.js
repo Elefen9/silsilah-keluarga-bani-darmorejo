@@ -530,8 +530,10 @@ husbandSelect.addEventListener("change", () => {
   if (existingWives.length === 0) {
     orderWrap.style.display = "none";
     orderInput.value = 1;
+    orderInput.disabled = true;
   } else {
     orderWrap.style.display = "block";
+    orderInput.disabled = false;
 
     const nextOrder = Math.max(
       ...existingWives.map(s => Number(s.marriage_order) || 1)
