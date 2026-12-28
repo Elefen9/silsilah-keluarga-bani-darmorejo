@@ -390,9 +390,7 @@ async function saveMember(e) {
   $("#modal").close();
   await loadData();
 }
-async function saveMember(e){e.preventDefault();const f=e.currentTarget,fd=new FormData(f),photo=fd.get("photo");let photo_url=null;if(photo?.size){const path=`members/${crypto.randomUUID()}-${photo.name.replace(/[^a-zA-Z0-9.-]/g,"_")}`;const up=await db.storage.from("family-photos").upload(path,photo);if(up.error){f.querySelector(".form-message").textContent=up.error.message;return;}photo_url=db.storage.from("family-photos").getPublicUrl(path).data.publicUrl;}
-  const row={full_name:fd.get("full_name"),nickname:fd.get("nickname"),life_status:fd.get("life_status"),birth_place:fd.get("birth_place"),birth_date:fd.get("birth_date")||null,death_date:fd.get("death_date")||null,branch_id:fd.get("branch_id")||null,father_id:fd.get("father_id")||null,mother_id:fd.get("mother_id")||null,biography:fd.get("biography"),notes:fd.get("notes"),photo_url};
-  const {error}=await db.from("members").insert(row);if(error){f.querySelector(".form-message").textContent=error.message;return;}$("#modal").close();await loadData();}
+
 $("#add-member").addEventListener("click",memberForm);
 $("#member-grid").addEventListener("click", e => {
   const button = e.target.closest("[data-edit-member]");
