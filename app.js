@@ -398,7 +398,7 @@ async function saveMember(e) {
   await loadData();
 }
 
-$("#add-member").addEventListener("click",memberForm);
+$("#add-member").addEventListener("click", () => memberForm());
 $("#member-grid").addEventListener("click", async e => {
   const editButton = e.target.closest("[data-edit-member]");
   const deleteButton = e.target.closest("[data-delete-member]");
