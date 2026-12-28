@@ -59,55 +59,51 @@ function renderAll(){
   $("#gallery-grid").innerHTML=photos.map(p=>`<div class="gallery-item">${p.image_url?`<img src="${escapeHTML(p.image_url)}" alt="">`:""}<span>${escapeHTML(p.caption||"Kenangan keluarga")}</span></div>`).join("")||'<div class="empty-state">Belum ada foto di galeri.</div>';
   renderTree();
 }
-function renderTree(){
-
+function renderTree() {
   const id = $("#tree-branch").value;
   const area = $("#tree-area");
 
-  if(!id){
+  if (!id) {
     area.innerHTML =
       '<div class="empty-state">Pilih cabang keluarga.</div>';
     return;
   }
 
-  const list = members.filter(
-    m => m.branch_id === id
-  );
+  const list = members.filter(m => m.branch_id === id);
 
-  if(!list.length){
+  if (!list.length) {
     area.innerHTML =
       '<div class="empty-state">Belum ada anggota.</div>';
     return;
   }
 
-  const node = m => `
-    <div class="tree-node">
-      <b>${escapeHTML(m.full_name)}</b>
-      <small>
-        ${m.birth_date
-          ? new Date(m.birth_date).getFullYear()
-          : ""}
-      </small>
-    </div>
-  `;
-
   const visited = new Set();
 
-  function drawFamily(m, ancestors = new Set()){
+  function node(m) {
+    return `
+      <div class="tree-node">
+        <b>${escapeHTML(m.full_name)}</b>
+        <small>${m.birth_date
+          ? m.birth_date.slice(0, 4)
+          : ""}</small>
+      </div>
+    `;
+  }
 
-    if(ancestors.has(m.id)) return "";
+  function drawFamily(m, ancestors = new Set()) {
+    if (ancestors.has(m.id) || visited.has(m.id)) {
+      return "";
+    }
 
     const next = new Set(ancestors);
     next.add(m.id);
     visited.add(m.id);
 
-    const links = spouseLinks.filter(
-      s => s.member_a === m.id ||
-           s.member_b === m.id
-    ).sort(
-      (a,b) =>
-        (a.marriage_order || 999) -
-        (b.marriage_order || 999)
+    const links = spouseLinks.filter(s =>
+      s.husband_id === m.id
+    ).sort((a, b) =>
+      (a.marriage_order || 999) -
+      (b.marriage_order || 999)
     );
 
     let html = `
@@ -116,50 +112,44 @@ function renderTree(){
         ${node(m)}
     `;
 
-    for(const link of links){
+    const handledChildren = new Set();
 
-      const partnerId =
-        link.member_a === m.id
-          ? link.member_b
-          : link.member_a;
-
-      const partner = members.find(
-        x => x.id === partnerId
+    for (const link of links) {
+      const wife = members.find(
+        x => x.id === link.wife_id
       );
 
-      if(!partner) continue;
+      if (!wife) continue;
 
-      visited.add(partner.id);
+      visited.add(wife.id);
 
       const children = list.filter(c =>
-        (c.father_id === m.id &&
-         c.mother_id === partner.id) ||
-        (c.mother_id === m.id &&
-         c.father_id === partner.id)
+        c.father_id === m.id &&
+        c.mother_id === wife.id
+      );
+
+      children.forEach(c =>
+        handledChildren.add(c.id)
       );
 
       html += `
-        <div style="margin:15px 0;">
+        <div style="margin:16px 0;">
           <div>│</div>
-          <small>
-            Pernikahan ke-${link.marriage_order || "?"}
-          </small>
+          <small>Pernikahan ke-${link.marriage_order}</small>
           <div class="tree-level">
-            ${node(partner)}
+            ${node(wife)}
           </div>
       `;
 
-      if(children.length){
-
+      if (children.length) {
         html += `
           <div class="tree-connector">│</div>
           <div class="tree-level">
             ${children.map(c =>
-              drawFamily(c,next)
+              drawFamily(c, next)
             ).join("")}
           </div>
         `;
-
       }
 
       html += `</div>`;
@@ -168,20 +158,19 @@ function renderTree(){
     const otherChildren = list.filter(c =>
       (c.father_id === m.id ||
        c.mother_id === m.id) &&
+      !handledChildren.has(c.id) &&
       !visited.has(c.id)
     );
 
-    if(otherChildren.length){
-
+    if (otherChildren.length) {
       html += `
         <div class="tree-connector">│</div>
         <div class="tree-level">
           ${otherChildren.map(c =>
-            drawFamily(c,next)
+            drawFamily(c, next)
           ).join("")}
         </div>
       `;
-
     }
 
     return html + `</div>`;
@@ -196,20 +185,16 @@ function renderTree(){
 
   let html = "";
 
-  for(const root of roots){
-
-    if(!visited.has(root.id)){
+  for (const root of roots) {
+    if (!visited.has(root.id)) {
       html += drawFamily(root);
     }
-
   }
 
-  for(const m of list){
-
-    if(!visited.has(m.id)){
+  for (const m of list) {
+    if (!visited.has(m.id)) {
       html += drawFamily(m);
     }
-
   }
 
   area.innerHTML = html;
