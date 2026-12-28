@@ -60,14 +60,159 @@ function renderAll(){
   renderTree();
 }
 function renderTree(){
-  const id=$("#tree-branch").value;const area=$("#tree-area");if(!id){area.innerHTML='<div class="empty-state">Pilih cabang keluarga untuk melihat silsilah.</div>';return;}
-  const list=members.filter(m=>m.branch_id===id);if(!list.length){area.innerHTML='<div class="empty-state">Belum ada anggota pada cabang ini.</div>';return;}
-  const roots=list.filter(m=>!m.father_id&&!m.mother_id);const rootIds=new Set(roots.map(x=>x.id));
-  const node=m=>`<div class="tree-node"><b>${escapeHTML(m.full_name)}</b><small>${m.birth_date?new Date(m.birth_date).getFullYear():""}${m.death_date?" – "+new Date(m.death_date).getFullYear():""}</small></div>`;
-  const rootNodes=roots.length?roots:list.filter(m=>!list.some(p=>p.id===m.father_id||p.id===m.mother_id));
-  let html=`<div class="tree-level">${rootNodes.map(node).join("")}</div><div class="tree-connector">│<br>↓</div>`;
-  const children=list.filter(m=>m.father_id||m.mother_id);html+=children.length?`<div class="tree-level">${children.map(node).join("")}</div>`:'<div class="empty-state">Tambahkan hubungan orang tua pada profil anggota untuk membangun generasi berikutnya.</div>';
-  area.innerHTML=html;
+
+  const id = $("#tree-branch").value;
+  const area = $("#tree-area");
+
+  if(!id){
+    area.innerHTML =
+      '<div class="empty-state">Pilih cabang keluarga.</div>';
+    return;
+  }
+
+  const list = members.filter(
+    m => m.branch_id === id
+  );
+
+  if(!list.length){
+    area.innerHTML =
+      '<div class="empty-state">Belum ada anggota.</div>';
+    return;
+  }
+
+  const node = m => `
+    <div class="tree-node">
+      <b>${escapeHTML(m.full_name)}</b>
+      <small>
+        ${m.birth_date
+          ? new Date(m.birth_date).getFullYear()
+          : ""}
+      </small>
+    </div>
+  `;
+
+  const visited = new Set();
+
+  function drawFamily(m, ancestors = new Set()){
+
+    if(ancestors.has(m.id)) return "";
+
+    const next = new Set(ancestors);
+    next.add(m.id);
+    visited.add(m.id);
+
+    const links = spouseLinks.filter(
+      s => s.member_a === m.id ||
+           s.member_b === m.id
+    ).sort(
+      (a,b) =>
+        (a.marriage_order || 999) -
+        (b.marriage_order || 999)
+    );
+
+    let html = `
+      <div class="family-group"
+        style="text-align:center;margin:20px;">
+        ${node(m)}
+    `;
+
+    for(const link of links){
+
+      const partnerId =
+        link.member_a === m.id
+          ? link.member_b
+          : link.member_a;
+
+      const partner = members.find(
+        x => x.id === partnerId
+      );
+
+      if(!partner) continue;
+
+      visited.add(partner.id);
+
+      const children = list.filter(c =>
+        (c.father_id === m.id &&
+         c.mother_id === partner.id) ||
+        (c.mother_id === m.id &&
+         c.father_id === partner.id)
+      );
+
+      html += `
+        <div style="margin:15px 0;">
+          <div>│</div>
+          <small>
+            Pernikahan ke-${link.marriage_order || "?"}
+          </small>
+          <div class="tree-level">
+            ${node(partner)}
+          </div>
+      `;
+
+      if(children.length){
+
+        html += `
+          <div class="tree-connector">│</div>
+          <div class="tree-level">
+            ${children.map(c =>
+              drawFamily(c,next)
+            ).join("")}
+          </div>
+        `;
+
+      }
+
+      html += `</div>`;
+    }
+
+    const otherChildren = list.filter(c =>
+      (c.father_id === m.id ||
+       c.mother_id === m.id) &&
+      !visited.has(c.id)
+    );
+
+    if(otherChildren.length){
+
+      html += `
+        <div class="tree-connector">│</div>
+        <div class="tree-level">
+          ${otherChildren.map(c =>
+            drawFamily(c,next)
+          ).join("")}
+        </div>
+      `;
+
+    }
+
+    return html + `</div>`;
+  }
+
+  const roots = list.filter(m =>
+    !list.some(p =>
+      p.id === m.father_id ||
+      p.id === m.mother_id
+    )
+  );
+
+  let html = "";
+
+  for(const root of roots){
+
+    if(!visited.has(root.id)){
+      html += drawFamily(root);
+    }
+
+  }
+
+  for(const m of list){
+
+    if(!visited.has(m.id)){
+      html += drawFamily(m);
+    }
+
+  }
+
+  area.innerHTML = html;
 }
 $("#tree-branch").addEventListener("change",renderTree);
 $("#member-search").addEventListener("input",e=>{const q=e.target.value.toLowerCase();document.querySelectorAll(".member-card").forEach(c=>c.style.display=c.textContent.toLowerCase().includes(q)?"":"none");});
