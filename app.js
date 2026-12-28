@@ -161,7 +161,9 @@ function renderTree() {
       html += `
         <div style="margin:16px 0;">
           <div>│</div>
-          <small>Pernikahan ke-${link.marriage_order}</small>
+          ${links.length > 1
+            ? `<small>Istri ke-${link.marriage_order}</small>`
+            : ""}
           <div class="tree-level">
             ${node(wife)}
           </div>
