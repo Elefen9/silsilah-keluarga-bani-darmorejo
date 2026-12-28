@@ -472,7 +472,7 @@ marriageButton.addEventListener("click", () => {
 
       <label>
         Nama Suami
-        <select name="husband" required>
+        <select name="husband" id="husband-select" required>
           <option value="">Pilih suami</option>
           ${memberOptions}
         </select>
@@ -486,16 +486,18 @@ marriageButton.addEventListener("click", () => {
         </select>
       </label>
 
-      <label>
-        Urutan Pernikahan
-        <input
-          type="number"
-          name="marriage_order"
-          min="1"
-          value="1"
-          required
-        >
-      </label>
+      <div id="marriage-order-wrap" style="display:none;">
+        <label>
+          Urutan Pernikahan
+          <input
+            type="number"
+            name="marriage_order"
+            id="marriage-order"
+            min="2"
+            value="2"
+          >
+        </label>
+      </div>
 
       <div class="form-actions">
         <button type="button"
@@ -514,6 +516,31 @@ marriageButton.addEventListener("click", () => {
     </form>
   `);
 
+  const husbandSelect = $("#husband-select");
+const orderWrap = $("#marriage-order-wrap");
+const orderInput = $("#marriage-order");
+
+husbandSelect.addEventListener("change", () => {
+  const husbandId = husbandSelect.value;
+
+  const existingWives = spouseLinks.filter(
+    s => s.husband_id === husbandId
+  );
+
+  if (existingWives.length === 0) {
+    orderWrap.style.display = "none";
+    orderInput.value = 1;
+  } else {
+    orderWrap.style.display = "block";
+
+    const nextOrder = Math.max(
+      ...existingWives.map(s => Number(s.marriage_order) || 1)
+    ) + 1;
+
+    orderInput.value = nextOrder;
+  }
+});
+  
   $("#marriage-form").addEventListener("submit", async e => {
 
     e.preventDefault();
