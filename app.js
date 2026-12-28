@@ -64,11 +64,18 @@ function renderAll(){
       <p>${m.birth_date ? dateText(m.birth_date) : "Tanggal lahir belum diisi"}${m.death_date ? " – "+dateText(m.death_date) : ""}</p>
       <p>${escapeHTML(branches.find(b=>b.id===m.branch_id)?.name || "Cabang belum ditentukan")}</p>
       ${currentUser ? `
-        <button type="button" class="outline-btn"
-          data-edit-member="${escapeHTML(m.id)}">
-          Edit
+       <div class="form-actions">
+         <button type="button" class="outline-btn"
+           data-edit-member="${escapeHTML(m.id)}">
+           Edit
+         </button>
+
+         <button type="button" class="outline-btn"
+           data-delete-member="${escapeHTML(m.id)}">
+           Hapus
         </button>
-      ` : ""}
+      </div>
+`     : ""}
     </div>
   </article>
 `).join("") || '<div class="empty-state">Belum ada anggota yang ditambahkan.</div>';
@@ -392,12 +399,44 @@ async function saveMember(e) {
 }
 
 $("#add-member").addEventListener("click",memberForm);
-$("#member-grid").addEventListener("click", e => {
-  const button = e.target.closest("[data-edit-member]");
-  if (!button) return;
+$("#member-grid").addEventListener("click", async e => {
+  const editButton = e.target.closest("[data-edit-member]");
+  const deleteButton = e.target.closest("[data-delete-member]");
 
-  memberForm(button.dataset.editMember);
+  if (editButton) {
+    memberForm(editButton.dataset.editMember);
+    return;
+  }
+
+  if (deleteButton) {
+    if (!requireAdmin()) return;
+
+    const id = deleteButton.dataset.deleteMember;
+    const member = members.find(m => m.id === id);
+
+    if (!member) return;
+
+    const confirmed = confirm(
+      `Yakin ingin menghapus anggota "${member.full_name}"?`
+    );
+
+    if (!confirmed) return;
+
+    const { error } = await db
+      .from("members")
+      .delete()
+      .eq("id", id);
+
+    if (error) {
+      alert("Gagal menghapus anggota: " + error.message);
+      return;
+    }
+
+    alert("Anggota berhasil dihapus.");
+    await loadData();
+  }
 });
+
 $("#add-branch").addEventListener("click",()=>{if(!requireAdmin())return;openModal("Tambah cabang keluarga",`<form id="branch-form" class="data-form"><label>Nama cabang *<input name="name" required placeholder="Contoh: Keturunan H. Ahmad"></label><label>Keterangan<textarea name="description"></textarea></label><div class="form-actions"><button class="primary-btn">Simpan cabang</button></div><p class="form-message"></p></form>`);$("#branch-form").addEventListener("submit",async e=>{e.preventDefault();const fd=new FormData(e.currentTarget);const {error}=await db.from("branches").insert({name:fd.get("name"),description:fd.get("description")});if(error){e.currentTarget.querySelector(".form-message").textContent=error.message;return;}$("#modal").close();await loadData();});});
 $("#add-event").addEventListener("click",()=>{if(!requireAdmin())return;openModal("Tambah event keluarga",`<form id="event-form" class="data-form"><label>Nama acara *<input name="title" required></label><div class="form-row"><label>Tanggal<input type="date" name="event_date"></label><label>Lokasi<input name="location"></label></div><label>Deskripsi<textarea name="description"></textarea></label><div class="form-actions"><button class="primary-btn">Simpan event</button></div><p class="form-message"></p></form>`);$("#event-form").addEventListener("submit",async e=>{e.preventDefault();const fd=new FormData(e.currentTarget);const {error}=await db.from("events").insert({title:fd.get("title"),event_date:fd.get("event_date")||null,location:fd.get("location"),description:fd.get("description")});if(error){e.currentTarget.querySelector(".form-message").textContent=error.message;return;}$("#modal").close();await loadData();});});
 $("#add-photo").addEventListener("click",()=>{if(!requireAdmin())return;openModal("Tambah foto galeri",`<form id="photo-form" class="data-form"><label>Keterangan foto<input name="caption"></label><label>Foto *<input type="file" name="photo" accept="image/*" required></label><div class="form-actions"><button class="primary-btn">Unggah foto</button></div><p class="form-message"></p></form>`);$("#photo-form").addEventListener("submit",async e=>{e.preventDefault();const fd=new FormData(e.currentTarget),file=fd.get("photo"),path=`gallery/${crypto.randomUUID()}-${file.name.replace(/[^a-zA-Z0-9.-]/g,"_")}`;const up=await db.storage.from("family-photos").upload(path,file);if(up.error){e.currentTarget.querySelector(".form-message").textContent=up.error.message;return;}const url=db.storage.from("family-photos").getPublicUrl(path).data.publicUrl;const {error}=await db.from("gallery").insert({caption:fd.get("caption"),image_url:url});if(error){e.currentTarget.querySelector(".form-message").textContent=error.message;return;}$("#modal").close();await loadData();});});
