@@ -570,8 +570,8 @@ husbandSelect.addEventListener("change", () => {
         husband_id: husband,
         wife_id: wife,
         marriage_order: Number(
-          fd.get("marriage_order")
-      )
+          fd.get("marriage_order") || 1
+        )
     });
 
     if (error) {
