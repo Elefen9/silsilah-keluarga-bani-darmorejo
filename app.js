@@ -332,10 +332,12 @@ marriageButton.addEventListener("click", () => {
       .insert({
         member_a,
         member_b,
+        husband_id: husband,
+        wife_id: wife,
         marriage_order: Number(
           fd.get("marriage_order")
-        )
-      });
+      )
+    });
 
     if (error) {
       message.textContent = error.message;
