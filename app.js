@@ -70,3 +70,117 @@ $("#add-branch").addEventListener("click",()=>{if(!requireAdmin())return;openMod
 $("#add-event").addEventListener("click",()=>{if(!requireAdmin())return;openModal("Tambah event keluarga",`<form id="event-form" class="data-form"><label>Nama acara *<input name="title" required></label><div class="form-row"><label>Tanggal<input type="date" name="event_date"></label><label>Lokasi<input name="location"></label></div><label>Deskripsi<textarea name="description"></textarea></label><div class="form-actions"><button class="primary-btn">Simpan event</button></div><p class="form-message"></p></form>`);$("#event-form").addEventListener("submit",async e=>{e.preventDefault();const fd=new FormData(e.currentTarget);const {error}=await db.from("events").insert({title:fd.get("title"),event_date:fd.get("event_date")||null,location:fd.get("location"),description:fd.get("description")});if(error){e.currentTarget.querySelector(".form-message").textContent=error.message;return;}$("#modal").close();await loadData();});});
 $("#add-photo").addEventListener("click",()=>{if(!requireAdmin())return;openModal("Tambah foto galeri",`<form id="photo-form" class="data-form"><label>Keterangan foto<input name="caption"></label><label>Foto *<input type="file" name="photo" accept="image/*" required></label><div class="form-actions"><button class="primary-btn">Unggah foto</button></div><p class="form-message"></p></form>`);$("#photo-form").addEventListener("submit",async e=>{e.preventDefault();const fd=new FormData(e.currentTarget),file=fd.get("photo"),path=`gallery/${crypto.randomUUID()}-${file.name.replace(/[^a-zA-Z0-9.-]/g,"_")}`;const up=await db.storage.from("family-photos").upload(path,file);if(up.error){e.currentTarget.querySelector(".form-message").textContent=up.error.message;return;}const url=db.storage.from("family-photos").getPublicUrl(path).data.publicUrl;const {error}=await db.from("gallery").insert({caption:fd.get("caption"),image_url:url});if(error){e.currentTarget.querySelector(".form-message").textContent=error.message;return;}$("#modal").close();await loadData();});});
 (async()=>{await refreshSession();await loadData();})();
+
+// FORMULIR PERNIKAHAN
+
+const marriageButton = document.createElement("button");
+
+marriageButton.type = "button";
+marriageButton.className = "primary-btn";
+marriageButton.textContent = "+ Tambah Pernikahan";
+
+$("#add-member").insertAdjacentElement(
+  "afterend",
+  marriageButton
+);
+
+marriageButton.addEventListener("click", () => {
+
+  if (!requireAdmin()) return;
+
+  const memberOptions = members.map(m => `
+    <option value="${m.id}">
+      ${escapeHTML(m.full_name)}
+    </option>
+  `).join("");
+
+  openModal("Tambah Pernikahan", `
+    <form id="marriage-form" class="data-form">
+
+      <label>
+        Nama Suami
+        <select name="husband" required>
+          <option value="">Pilih suami</option>
+          ${memberOptions}
+        </select>
+      </label>
+
+      <label>
+        Nama Istri
+        <select name="wife" required>
+          <option value="">Pilih istri</option>
+          ${memberOptions}
+        </select>
+      </label>
+
+      <label>
+        Urutan Pernikahan
+        <input
+          type="number"
+          name="marriage_order"
+          min="1"
+          value="1"
+          required
+        >
+      </label>
+
+      <div class="form-actions">
+        <button type="button"
+          class="outline-btn"
+          onclick="document.querySelector('#modal').close()">
+          Batal
+        </button>
+
+        <button type="submit" class="primary-btn">
+          Simpan Pernikahan
+        </button>
+      </div>
+
+      <p class="form-message"></p>
+
+    </form>
+  `);
+
+  $("#marriage-form").addEventListener("submit", async e => {
+
+    e.preventDefault();
+
+    const form = e.currentTarget;
+    const fd = new FormData(form);
+
+    const husband = fd.get("husband");
+    const wife = fd.get("wife");
+
+    const message = form.querySelector(".form-message");
+
+    if (husband === wife) {
+      message.textContent =
+        "Suami dan istri tidak boleh orang yang sama.";
+      return;
+    }
+
+    const [member_a, member_b] =
+      [husband, wife].sort();
+
+    const { error } = await db
+      .from("spouse_links")
+      .insert({
+        member_a,
+        member_b,
+        marriage_order: Number(
+          fd.get("marriage_order")
+        )
+      });
+
+    if (error) {
+      message.textContent = error.message;
+      return;
+    }
+
+    $("#modal").close();
+
+    alert("Hubungan pernikahan berhasil disimpan.");
+
+  });
+
+});
