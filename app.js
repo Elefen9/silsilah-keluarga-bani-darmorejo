@@ -536,7 +536,9 @@ husbandSelect.addEventListener("change", () => {
     orderInput.disabled = false;
 
     const nextOrder = Math.max(
-      ...existingWives.map(s => Number(s.marriage_order) || 1)
+      ...existingWives.map(
+        s => Number(s.marriage_order) || 1
+      )
     ) + 1;
 
     orderInput.value = nextOrder;
