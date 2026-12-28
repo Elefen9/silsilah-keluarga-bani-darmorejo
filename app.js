@@ -4,7 +4,7 @@ const SUPABASE_ANON_KEY = "sb_publishable_qO1Z2AX8QPqa_4kdNz7F_g_NSDrXQ8g";
 const configured = SUPABASE_URL.startsWith("https://") && !SUPABASE_URL.includes("ISI_");
 const db = configured ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
 
-let currentUser = null, members = [], branches = [], events = [], photos = [];
+let currentUser = null, members = [], branches = [], events = [], photos = [], spouseLinks = [];
 const $ = s => document.querySelector(s);
 const escapeHTML = s => String(s ?? "").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const dateText = d => d ? new Date(d+"T00:00:00").toLocaleDateString("id-ID",{day:"numeric",month:"long",year:"numeric"}) : "Tanggal belum diisi";
@@ -19,15 +19,35 @@ function demoData(){
   branches=[{id:"demo",name:"Cabang contoh"}];events=[];photos=[];
 }
 async function loadData(){
-  if(!db){demoData();renderAll();return;}
-  const [m,b,e,p]=await Promise.all([
+
+  if(!db){
+    demoData();
+    renderAll();
+    return;
+  }
+
+  const [m,b,e,p,s] = await Promise.all([
     db.from("members").select("*").order("full_name"),
     db.from("branches").select("*").order("name"),
     db.from("events").select("*").order("event_date",{ascending:false}),
-    db.from("gallery").select("*").order("created_at",{ascending:false})
+    db.from("gallery").select("*").order("created_at",{ascending:false}),
+    db.from("spouse_links").select("*").order("marriage_order")
   ]);
-  if(m.error||b.error||e.error||p.error){console.error(m.error||b.error||e.error||p.error);demoData();showNotice("Database belum siap atau belum memiliki izin baca. Periksa panduan instalasi.");}
-  else {members=m.data||[];branches=b.data||[];events=e.data||[];photos=p.data||[];}
+
+  if(m.error || b.error || e.error || p.error || s.error){
+    console.error(
+      m.error || b.error || e.error || p.error || s.error
+    );
+    showNotice("Gagal mengambil data keluarga.");
+    return;
+  }
+
+  members = m.data || [];
+  branches = b.data || [];
+  events = e.data || [];
+  photos = p.data || [];
+  spouseLinks = s.data || [];
+
   renderAll();
 }
 function renderAll(){
