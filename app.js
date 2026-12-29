@@ -339,43 +339,75 @@ function renderTree() {
     }
 
     // Garis orang tua menuju anak.
-    for (const [key, group] of groups) {
-      if (!group.children.size) continue;
+for (const [key, group] of groups) {
+  if (!group.children.size) continue;
 
-      const parentFamily = canvas.querySelector(
-        `[data-family-id="${CSS.escape(key)}"]`
+  const parentFamily = canvas.querySelector(
+    `[data-family-id="${CSS.escape(key)}"]`
+  );
+
+  if (!parentFamily) continue;
+
+  const parentNodes = [
+    ...parentFamily.querySelectorAll(".tree-node")
+  ];
+
+  if (!parentNodes.length) continue;
+
+  // Titik tengah bagian bawah kelompok orang tua.
+  const parentRect = parentFamily.getBoundingClientRect();
+
+  const parentX =
+    parentRect.left - rect.left + parentRect.width / 2;
+
+  const parentY =
+    parentRect.bottom - rect.top;
+
+  // Ambil semua kelompok anak.
+  const children = [...group.children]
+    .map(childKey => {
+      const el = canvas.querySelector(
+        `[data-family-id="${CSS.escape(childKey)}"]`
       );
 
-      if (!parentFamily) continue;
+      if (!el) return null;
 
-      const parentBox = parentFamily.getBoundingClientRect();
-      const px = parentBox.left - rect.left + parentBox.width / 2;
-      const py = parentBox.bottom - rect.top;
+      const r = el.getBoundingClientRect();
 
-      const children = [...group.children]
-        .map(childKey => {
-          const el = canvas.querySelector(
-            `[data-family-id="${CSS.escape(childKey)}"]`
-          );
-          return el ? { el, pos: center(el) } : null;
-        })
-        .filter(Boolean);
+      return {
+        x: r.left - rect.left + r.width / 2,
+        top: r.top - rect.top
+      };
+    })
+    .filter(Boolean);
 
-      if (!children.length) continue;
+  if (!children.length) continue;
 
-      const childY = Math.min(...children.map(c => c.pos.top));
-      const branchY = (py + childY) / 2;
-      const childXs = children.map(c => c.pos.x);
+  const branchY =
+    (parentY + Math.min(...children.map(c => c.top))) / 2;
 
-      paths.push(
-        `<path d="M ${px} ${py} V ${branchY} H ${Math.min(...childXs)} M ${Math.min(...childXs)} ${branchY} H ${Math.max(...childXs)}" class="line-parent"/>`
-      );
+  const childXs = children.map(c => c.x);
+  const leftX = Math.min(...childXs);
+  const rightX = Math.max(...childXs);
 
-      for (const child of children) {
-        paths.push(
-          `<path d="M ${child.pos.x} ${branchY} V ${child.pos.top}" class="line-parent"/>`
-        );
-      }
+  paths.push(
+    `<path d="
+      M ${parentX} ${parentY}
+      V ${branchY}
+      M ${leftX} ${branchY}
+      H ${rightX}
+    " class="line-parent"/>`
+  );
+
+  for (const child of children) {
+    paths.push(
+      `<path d="
+        M ${child.x} ${branchY}
+        V ${child.top}
+      " class="line-parent"/>`
+    );
+  }
+}
     }
 
     svg.innerHTML = paths.join("");
