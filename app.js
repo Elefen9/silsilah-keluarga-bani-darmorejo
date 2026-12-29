@@ -177,6 +177,17 @@ function renderTree() {
     return depth;
   }
 
+  // Mengurutkan anak berdasarkan kelompok keluarga orang tuanya.
+function parentOrder(key) {
+  const parentKeys = [...groups.get(key).parents];
+
+  if (!parentKeys.length) return birthOrder(key);
+
+  return parentKeys
+    .map(parentKey => birthOrder(parentKey))
+    .sort()[0];
+}
+  
   const generations = new Map();
 
   for (const key of groups.keys()) {
