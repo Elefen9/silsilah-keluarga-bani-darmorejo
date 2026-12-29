@@ -89,44 +89,41 @@ function renderAll(){
   $("#gallery-grid").innerHTML=photos.map(p=>`<div class="gallery-item">${p.image_url?`<img src="${escapeHTML(p.image_url)}" alt="">`:""}<span>${escapeHTML(p.caption||"Kenangan keluarga")}</span></div>`).join("")||'<div class="empty-state">Belum ada foto di galeri.</div>';
   renderTree();
 }
+
 function renderTree() {
   const id = $("#tree-branch").value;
   const area = $("#tree-area");
 
   if (!id) {
-    area.innerHTML =
-      '<div class="empty-state">Pilih cabang keluarga.</div>';
+    area.innerHTML = '<div class="empty-state">Pilih cabang keluarga.</div>';
     return;
   }
 
   const list = members.filter(m => m.branch_id === id);
 
   if (!list.length) {
-    area.innerHTML =
-      '<div class="empty-state">Belum ada anggota.</div>';
+    area.innerHTML = '<div class="empty-state">Belum ada anggota.</div>';
     return;
   }
 
   const ids = new Set(list.map(m => m.id));
   const parent = new Map(list.map(m => [m.id, m.id]));
 
-  function find(id) {
-    while (parent.get(id) !== id) {
-      id = parent.get(id);
+  function find(x) {
+    while (parent.get(x) !== x) {
+      x = parent.get(x);
     }
-    return id;
+    return x;
   }
 
-  const links = spouseLinks.filter(s =>
-    ids.has(s.husband_id) && ids.has(s.wife_id)
-  ).sort((a, b) =>
-    (a.marriage_order || 1) - (b.marriage_order || 1)
-  );
+  const links = spouseLinks
+    .filter(s => ids.has(s.husband_id) && ids.has(s.wife_id))
+    .sort((a, b) => (a.marriage_order || 1) - (b.marriage_order || 1));
 
+  // Satukan pasangan dalam satu kelompok keluarga.
   for (const s of links) {
     const a = find(s.husband_id);
     const b = find(s.wife_id);
-
     if (a !== b) parent.set(b, a);
   }
 
@@ -134,18 +131,17 @@ function renderTree() {
 
   for (const m of list) {
     const key = find(m.id);
-
     if (!groups.has(key)) {
       groups.set(key, {
         people: [],
-        children: new Set(),
-        parents: new Set()
+        parents: new Set(),
+        children: new Set()
       });
     }
-
     groups.get(key).people.push(m);
   }
 
+  // Hubungan orang tua dan anak.
   for (const m of list) {
     const child = find(m.id);
 
@@ -161,27 +157,20 @@ function renderTree() {
     }
   }
 
-    // Menentukan generasi setiap kelompok keluarga
+  // Menentukan generasi.
   const depthCache = new Map();
 
   function getDepth(key, path = new Set()) {
-    if (depthCache.has(key)) {
-      return depthCache.get(key);
-    }
-
+    if (depthCache.has(key)) return depthCache.get(key);
     if (path.has(key)) return 0;
 
     const nextPath = new Set(path);
     nextPath.add(key);
 
-    const group = groups.get(key);
     let depth = 0;
 
-    for (const p of group.parents) {
-      depth = Math.max(
-        depth,
-        getDepth(p, nextPath) + 1
-      );
+    for (const p of groups.get(key).parents) {
+      depth = Math.max(depth, getDepth(p, nextPath) + 1);
     }
 
     depthCache.set(key, depth);
@@ -190,99 +179,221 @@ function renderTree() {
 
   const generations = new Map();
 
-  for (const [key, group] of groups) {
+  for (const key of groups.keys()) {
     const depth = getDepth(key);
 
-    if (!generations.has(depth)) {
-      generations.set(depth, []);
+    if (!generations.has(depth)) generations.set(depth, []);
+    generations.get(depth).push(key);
+  }
+
+  // Urutan anggota dalam kelompok: suami, lalu istri sesuai urutan.
+  function orderedPeople(key) {
+    const people = groups.get(key).people;
+    const result = [];
+    const used = new Set();
+
+    const husbands = links.filter(s =>
+      people.some(m => m.id === s.husband_id)
+    );
+
+    for (const s of husbands) {
+      for (const personId of [s.husband_id, s.wife_id]) {
+        const person = people.find(m => m.id === personId);
+
+        if (person && !used.has(person.id)) {
+          result.push(person);
+          used.add(person.id);
+        }
+      }
     }
 
-    generations.get(depth).push(key);
+    for (const m of people) {
+      if (!used.has(m.id)) result.push(m);
+    }
+
+    return result;
+  }
+
+  function yearText(m) {
+    const birth = m.birth_date
+      ? m.birth_date.slice(0, 4)
+      : m.birth_year || "";
+
+    const death = m.death_date
+      ? m.death_date.slice(0, 4)
+      : m.death_year || "";
+
+    if (birth && death) return `${birth} – ${death}`;
+    if (birth) return `${birth} –`;
+    if (death) return `– ${death}`;
+    return "";
   }
 
   function node(m) {
     return `
-      <div class="tree-node">
+      <div class="tree-node" data-person-id="${escapeHTML(m.id)}">
         <b>${escapeHTML(m.full_name)}</b>
-        <small>${m.birth_date
-          ? m.birth_date.slice(0, 4)
-          : (m.birth_year || "")}</small>
+        <small>${escapeHTML(yearText(m))}</small>
       </div>
     `;
   }
 
   function birthOrder(key) {
-    const group = groups.get(key);
+    const people = groups.get(key).people;
 
-    const child = group.people.find(m =>
-      ids.has(m.father_id) ||
-      ids.has(m.mother_id)
-    );
+    const dates = people
+      .map(m => m.birth_date || (m.birth_year ? `${m.birth_year}-01-01` : ""))
+      .filter(Boolean)
+      .sort();
 
-    return child?.birth_date ||
-  (child?.birth_year
-    ? `${child.birth_year}-01-01`
-    : "9999-12-31");
+    return dates[0] || "9999-12-31";
   }
 
+  // Buat isi setiap kelompok pasangan.
   function drawFamily(key) {
-    const group = groups.get(key);
-    const ordered = [];
-    const used = new Set();
-
-    function addPerson(id) {
-      const m = group.people.find(p => p.id === id);
-
-      if (m && !used.has(id)) {
-        ordered.push(m);
-        used.add(id);
-      }
-    }
-
-    for (const s of links) {
-      if (!group.people.some(
-        m => m.id === s.husband_id
-      )) continue;
-
-      addPerson(s.husband_id);
-      addPerson(s.wife_id);
-    }
-
-    group.people.forEach(m => addPerson(m.id));
+    const people = orderedPeople(key);
 
     return `
-      <div class="family-group">
-        <div style="
-          display:flex;
-          align-items:center;
-          gap:8px;
-        ">
-          ${ordered.map(node).join(" ─ ")}
+      <div class="family-group" data-family-id="${escapeHTML(key)}">
+        <div class="family-people">
+          ${people.map(node).join("")}
         </div>
       </div>
     `;
   }
 
-  let html = "";
+  // Gambar generasi dan hubungan antarkeluarga.
+  let html = `
+    <div class="tree-canvas">
+      <div class="tree-generations">
+  `;
 
-  const depths = [...generations.keys()]
-    .sort((a, b) => a - b);
+  const depths = [...generations.keys()].sort((a, b) => a - b);
 
   for (const depth of depths) {
     const keys = generations.get(depth);
 
-    keys.sort((a, b) =>
-      birthOrder(a).localeCompare(birthOrder(b))
-    );
+    keys.sort((a, b) => birthOrder(a).localeCompare(birthOrder(b)));
 
     html += `
-      <div class="tree-level">
+      <div class="tree-level" data-depth="${depth}">
         ${keys.map(drawFamily).join("")}
       </div>
     `;
   }
 
+  html += `
+      </div>
+      <svg class="tree-lines" aria-hidden="true"></svg>
+    </div>
+  `;
+
   area.innerHTML = html;
+
+  // Gambar garis berdasarkan posisi kotak yang sebenarnya.
+  function drawLines() {
+    const canvas = area.querySelector(".tree-canvas");
+    const svg = area.querySelector(".tree-lines");
+
+    if (!canvas || !svg) return;
+
+    const rect = canvas.getBoundingClientRect();
+    const width = canvas.scrollWidth;
+    const height = canvas.scrollHeight;
+
+    svg.setAttribute("width", width);
+    svg.setAttribute("height", height);
+    svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+
+    function center(el) {
+      const r = el.getBoundingClientRect();
+      return {
+        x: r.left - rect.left + r.width / 2,
+        top: r.top - rect.top,
+        bottom: r.bottom - rect.top
+      };
+    }
+
+    const paths = [];
+
+    // Garis pasangan.
+    for (const key of groups.keys()) {
+      const family = canvas.querySelector(
+        `[data-family-id="${CSS.escape(key)}"]`
+      );
+
+      if (!family) continue;
+
+      const people = [...family.querySelectorAll(".tree-node")];
+
+      if (people.length < 2) continue;
+
+      const first = center(people[0]);
+      const last = center(people[people.length - 1]);
+
+      const y = first.top + (first.bottom - first.top) / 2;
+
+      paths.push(
+        `<path d="M ${first.x} ${y} H ${last.x}" class="line-spouse"/>`
+      );
+    }
+
+    // Garis orang tua menuju anak.
+    for (const [key, group] of groups) {
+      if (!group.children.size) continue;
+
+      const parentFamily = canvas.querySelector(
+        `[data-family-id="${CSS.escape(key)}"]`
+      );
+
+      if (!parentFamily) continue;
+
+      const parentBox = parentFamily.getBoundingClientRect();
+      const px = parentBox.left - rect.left + parentBox.width / 2;
+      const py = parentBox.bottom - rect.top;
+
+      const children = [...group.children]
+        .map(childKey => {
+          const el = canvas.querySelector(
+            `[data-family-id="${CSS.escape(childKey)}"]`
+          );
+          return el ? { el, pos: center(el) } : null;
+        })
+        .filter(Boolean);
+
+      if (!children.length) continue;
+
+      const childY = Math.min(...children.map(c => c.pos.top));
+      const branchY = (py + childY) / 2;
+      const childXs = children.map(c => c.pos.x);
+
+      paths.push(
+        `<path d="M ${px} ${py} V ${branchY} H ${Math.min(...childXs)} M ${Math.min(...childXs)} ${branchY} H ${Math.max(...childXs)}" class="line-parent"/>`
+      );
+
+      for (const child of children) {
+        paths.push(
+          `<path d="M ${child.pos.x} ${branchY} V ${child.pos.top}" class="line-parent"/>`
+        );
+      }
+    }
+
+    svg.innerHTML = paths.join("");
+  }
+
+  requestAnimationFrame(() => {
+    drawLines();
+    requestAnimationFrame(drawLines);
+  });
+
+  if (window.treeResizeObserver) {
+    window.treeResizeObserver.disconnect();
+  }
+
+  window.treeResizeObserver = new ResizeObserver(drawLines);
+  window.treeResizeObserver.observe(area);
+
+  window.addEventListener("resize", drawLines);
 }
 
 $("#tree-branch").addEventListener("change",renderTree);
