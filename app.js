@@ -327,6 +327,26 @@ function memberForm(memberId = null) {
       </div>
 
       <div class="form-row">
+        <label>Tahun lahir saja
+          <input type="number"
+            name="birth_year"
+            min="1000"
+            max="2100"
+            placeholder="Contoh: 1945"
+            value="${m?.birth_year || ""}">
+        </label>
+
+        <label>Tahun meninggal saja
+          <input type="number"
+            name="death_year"
+            min="1000"
+            max="2100"
+            placeholder="Contoh: 2010"
+            value="${m?.death_year || ""}">
+        </label>
+      </div>
+      
+      <div class="form-row">
         <label>Tempat lahir
           <input name="birth_place"
             value="${escapeHTML(m?.birth_place || "")}">
