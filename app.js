@@ -422,8 +422,36 @@ function memberForm(memberId = null) {
     </form>
   `);
 
-  $("#member-form").addEventListener("submit", saveMember);
-  $("#member-form").dataset.memberId = m?.id || "";
+    const form = $("#member-form");
+
+  const birthYear = form.elements.birth_year;
+  const birthDate = form.elements.birth_date;
+  const deathYear = form.elements.death_year;
+  const deathDate = form.elements.death_date;
+
+  function syncDates() {
+    if (birthYear.value) {
+      birthDate.value = "";
+      birthDate.disabled = true;
+    } else {
+      birthDate.disabled = false;
+    }
+
+    if (deathYear.value) {
+      deathDate.value = "";
+      deathDate.disabled = true;
+    } else {
+      deathDate.disabled = false;
+    }
+  }
+
+  birthYear.addEventListener("input", syncDates);
+  deathYear.addEventListener("input", syncDates);
+
+  syncDates();
+
+  form.addEventListener("submit", saveMember);
+  form.dataset.memberId = m?.id || "";
 }
 
 async function saveMember(e) {
