@@ -218,7 +218,20 @@ function renderTree() {
     html += `</div>`;
 
     const children = [...group.children]
-      .filter(k => !visited.has(k));
+  .filter(k => !visited.has(k))
+  .sort((a, b) => {
+    const childA = groups.get(a).people.find(m =>
+      m.father_id || m.mother_id
+    );
+    const childB = groups.get(b).people.find(m =>
+      m.father_id || m.mother_id
+    );
+
+    const dateA = childA?.birth_date || "9999-12-31";
+    const dateB = childB?.birth_date || "9999-12-31";
+
+    return dateA.localeCompare(dateB);
+  });
 
     if (children.length) {
       html += `
