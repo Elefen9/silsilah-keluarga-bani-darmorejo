@@ -202,7 +202,7 @@ function renderTree() {
         <b>${escapeHTML(m.full_name)}</b>
         <small>${m.birth_date
           ? m.birth_date.slice(0, 4)
-          : ""}</small>
+          : (m.birth_year || "")}</small>
       </div>
     `;
   }
