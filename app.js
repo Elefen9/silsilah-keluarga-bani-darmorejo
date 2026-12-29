@@ -635,17 +635,16 @@ function renderTree() {
       `);
 
       // Garis turun ke masing-masing anak.
-      for (const child of children) {
-        paths.push(`
-          <path
-            d="M ${child.x} ${branchY} V ${child.top}"
-            class="line-parent"
-          />
-        `);
-      }
-    }
+        for (const child of children) {
+    paths.push(
+      `<path d="
+        M ${child.x} ${branchY}
+        V ${child.top}
+      " class="line-parent"/>`
+    );
+  }
+}
 
-    // Semua garis dimasukkan ke SVG.
     svg.innerHTML = paths.join("");
   }
 
