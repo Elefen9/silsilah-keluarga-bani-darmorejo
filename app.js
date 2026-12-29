@@ -117,59 +117,86 @@ function renderTree() {
   }
 
   function drawFamily(m, ancestors = new Set()) {
-    if (ancestors.has(m.id) || visited.has(m.id)) {
+    if (visited.has(m.id) || ancestors.has(m.id)) {
       return "";
     }
 
-    const next = new Set(ancestors);
-    next.add(m.id);
     visited.add(m.id);
 
-    const links = spouseLinks.filter(s =>
-      s.husband_id === m.id
-    ).sort((a, b) =>
-      (a.marriage_order || 999) -
-      (b.marriage_order || 999)
-    );
+    const next = new Set(ancestors);
+    next.add(m.id);
+
+    const links = spouseLinks
+      .filter(s => s.husband_id === m.id)
+      .sort((a, b) =>
+        (a.marriage_order || 1) -
+        (b.marriage_order || 1)
+      );
 
     let html = `
       <div class="family-group"
-        style="text-align:center;margin:20px;">
-        ${node(m)}
+        style="display:flex;
+        flex-direction:column;
+        align-items:center;
+        flex-shrink:0;
+        margin:12px;">
     `;
+
+    if (links.length === 0) {
+      html += node(m);
+    }
 
     const handledChildren = new Set();
 
-    for (const link of links) {
-      const wife = members.find(
-        x => x.id === link.wife_id
-      );
-
-      if (!wife) continue;
-
-      visited.add(wife.id);
-
-      const children = list.filter(c =>
-        c.father_id === m.id &&
-        c.mother_id === wife.id
-      );
-
-      children.forEach(c =>
-        handledChildren.add(c.id)
-      );
-
+    if (links.length > 0) {
       html += `
-        <div style="margin:16px 0;">
-          <div>│</div>
-          ${links.length > 1
-            ? `<small>Istri ke-${link.marriage_order}</small>`
-            : ""}
-          <div class="tree-level">
-            ${node(wife)}
-          </div>
+        <div style="display:flex;
+          align-items:flex-start;
+          justify-content:center;
+          gap:12px;">
       `;
 
-      if (children.length) {
+      html += node(m);
+
+      for (const link of links) {
+        const wife = list.find(
+          x => x.id === link.wife_id
+        );
+
+        if (!wife || visited.has(wife.id)) continue;
+
+        visited.add(wife.id);
+
+        html += `
+          <div style="display:flex;
+            align-items:center;
+            gap:8px;">
+            <span>──</span>
+            <div>
+              ${links.length > 1
+                ? `<small>Istri ke-${link.marriage_order}</small>`
+                : ""}
+              ${node(wife)}
+            </div>
+          </div>
+        `;
+      }
+
+      html += `</div>`;
+
+      for (const link of links) {
+        const children = list.filter(c =>
+          c.father_id === m.id &&
+          c.mother_id === link.wife_id &&
+          !visited.has(c.id)
+        );
+
+        children.forEach(c =>
+          handledChildren.add(c.id)
+        );
+
+        if (!children.length) continue;
+
         html += `
           <div class="tree-connector">│</div>
           <div class="tree-level">
@@ -179,8 +206,6 @@ function renderTree() {
           </div>
         `;
       }
-
-      html += `</div>`;
     }
 
     const otherChildren = list.filter(c =>
@@ -211,10 +236,17 @@ function renderTree() {
     )
   );
 
-  let html = "";
+  let html = `
+    <div class="tree-level">
+  `;
 
   for (const root of roots) {
-    if (!visited.has(root.id)) {
+    const hasHusband = spouseLinks.some(s =>
+      s.wife_id === root.id &&
+      list.some(m => m.id === s.husband_id)
+    );
+
+    if (!hasHusband && !visited.has(root.id)) {
       html += drawFamily(root);
     }
   }
@@ -225,8 +257,11 @@ function renderTree() {
     }
   }
 
+  html += `</div>`;
+
   area.innerHTML = html;
 }
+
 $("#tree-branch").addEventListener("change",renderTree);
 $("#member-search").addEventListener("input",e=>{const q=e.target.value.toLowerCase();document.querySelectorAll(".member-card").forEach(c=>c.style.display=c.textContent.toLowerCase().includes(q)?"":"none");});
 $("#branch-filter").addEventListener("change",e=>{const id=e.target.value;document.querySelectorAll(".member-card").forEach((c,i)=>c.style.display=!id||members[i]?.branch_id===id?"":"none");});
