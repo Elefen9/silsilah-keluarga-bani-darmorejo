@@ -80,3 +80,115 @@
 #tree-area {
   overflow-x: auto;
 }
+
+
+/* =================================
+   BAGAN SILSILAH KELUARGA
+   ================================= */
+
+#tree-area {
+  overflow: auto;
+}
+
+.tree-canvas {
+  position: relative;
+  width: max-content;
+  min-width: 100%;
+  padding: 35px 45px;
+  box-sizing: border-box;
+}
+
+.tree-generations {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 90px;
+  width: max-content;
+  min-width: 100%;
+}
+
+.tree-level {
+  display: flex;
+  flex-direction: row;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 55px;
+  width: max-content;
+  min-width: 100%;
+  margin: 0;
+}
+
+.family-group {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex: 0 0 auto;
+}
+
+.family-people {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  position: relative;
+}
+
+.tree-node {
+  width: 180px;
+  min-width: 180px;
+  min-height: 72px;
+  box-sizing: border-box;
+  padding: 13px 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  background: #f7f8f4;
+  border: 1px solid #dce3da;
+  border-radius: 10px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  flex-shrink: 0;
+}
+
+.tree-node b {
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.tree-node small {
+  margin-top: 5px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.tree-lines {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.tree-lines path {
+  fill: none;
+  stroke: #9aaa9b;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.tree-lines .line-spouse {
+  stroke: #b57d4b;
+  stroke-width: 2.5;
+}
+
+.tree-lines .line-parent {
+  stroke: #9aaa9b;
+  stroke-width: 2;
+}
