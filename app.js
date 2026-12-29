@@ -450,6 +450,8 @@ async function saveMember(e) {
     birth_place: fd.get("birth_place"),
     birth_date: fd.get("birth_date") || null,
     death_date: fd.get("death_date") || null,
+    birth_year: Number(fd.get("birth_year")) || null,
+    death_year: Number(fd.get("death_year")) || null,
     branch_id: fd.get("branch_id") || null,
     father_id: fd.get("father_id") || null,
     mother_id: fd.get("mother_id") || null,
