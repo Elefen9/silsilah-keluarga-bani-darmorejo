@@ -103,6 +103,60 @@ function renderTree() {
     return;
   }
 
+  const ids = new Set(list.map(m => m.id));
+  const parent = new Map(list.map(m => [m.id, m.id]));
+
+  function find(id) {
+    while (parent.get(id) !== id) {
+      id = parent.get(id);
+    }
+    return id;
+  }
+
+  const links = spouseLinks.filter(s =>
+    ids.has(s.husband_id) && ids.has(s.wife_id)
+  ).sort((a, b) =>
+    (a.marriage_order || 1) - (b.marriage_order || 1)
+  );
+
+  for (const s of links) {
+    const a = find(s.husband_id);
+    const b = find(s.wife_id);
+
+    if (a !== b) parent.set(b, a);
+  }
+
+  const groups = new Map();
+
+  for (const m of list) {
+    const key = find(m.id);
+
+    if (!groups.has(key)) {
+      groups.set(key, {
+        people: [],
+        children: new Set(),
+        parents: new Set()
+      });
+    }
+
+    groups.get(key).people.push(m);
+  }
+
+  for (const m of list) {
+    const child = find(m.id);
+
+    for (const p of [m.father_id, m.mother_id]) {
+      if (!ids.has(p)) continue;
+
+      const elder = find(p);
+
+      if (elder !== child) {
+        groups.get(elder).children.add(child);
+        groups.get(child).parents.add(elder);
+      }
+    }
+  }
+
   const visited = new Set();
 
   function node(m) {
@@ -116,112 +170,61 @@ function renderTree() {
     `;
   }
 
-  function drawFamily(m, ancestors = new Set()) {
-    if (visited.has(m.id) || ancestors.has(m.id)) {
-      return "";
+  function drawGroup(key) {
+    if (visited.has(key)) return "";
+
+    visited.add(key);
+
+    const group = groups.get(key);
+    const people = [...group.people];
+
+    const husbands = links
+      .filter(s => people.some(m => m.id === s.id))
+      .map(s => s.husband_id);
+
+    const ordered = [];
+    const used = new Set();
+
+    function addPerson(id) {
+      const m = people.find(p => p.id === id);
+
+      if (m && !used.has(id)) {
+        ordered.push(m);
+        used.add(id);
+      }
     }
 
-    visited.add(m.id);
+    for (const s of links) {
+      if (!people.some(m => m.id === s.husband_id)) {
+        continue;
+      }
 
-    const next = new Set(ancestors);
-    next.add(m.id);
+      addPerson(s.husband_id);
+      addPerson(s.wife_id);
+    }
 
-    const links = spouseLinks
-      .filter(s => s.husband_id === m.id)
-      .sort((a, b) =>
-        (a.marriage_order || 1) -
-        (b.marriage_order || 1)
-      );
+    people.forEach(m => addPerson(m.id));
 
     let html = `
       <div class="family-group"
-        style="display:flex;
-        flex-direction:column;
-        align-items:center;
-        flex-shrink:0;
-        margin:12px;">
+        style="display:flex;flex-direction:column;
+        align-items:center;flex-shrink:0;margin:12px;">
+        <div style="display:flex;align-items:center;
+          justify-content:center;gap:8px;">
     `;
 
-    if (links.length === 0) {
-      html += node(m);
-    }
+    html += ordered.map(m => node(m)).join(" ─ ");
 
-    const handledChildren = new Set();
+    html += `</div>`;
 
-    if (links.length > 0) {
-      html += `
-        <div style="display:flex;
-          align-items:flex-start;
-          justify-content:center;
-          gap:12px;">
-      `;
+    const children = [...group.children]
+      .filter(k => !visited.has(k));
 
-      html += node(m);
-
-      for (const link of links) {
-        const wife = list.find(
-          x => x.id === link.wife_id
-        );
-
-        if (!wife || visited.has(wife.id)) continue;
-
-        visited.add(wife.id);
-
-        html += `
-          <div style="display:flex;
-            align-items:center;
-            gap:8px;">
-            <span>──</span>
-            <div>
-              ${links.length > 1
-                ? `<small>Istri ke-${link.marriage_order}</small>`
-                : ""}
-              ${node(wife)}
-            </div>
-          </div>
-        `;
-      }
-
-      html += `</div>`;
-
-      for (const link of links) {
-        const children = list.filter(c =>
-          c.father_id === m.id &&
-          c.mother_id === link.wife_id &&
-          !visited.has(c.id)
-        );
-
-        children.forEach(c =>
-          handledChildren.add(c.id)
-        );
-
-        if (!children.length) continue;
-
-        html += `
-          <div class="tree-connector">│</div>
-          <div class="tree-level">
-            ${children.map(c =>
-              drawFamily(c, next)
-            ).join("")}
-          </div>
-        `;
-      }
-    }
-
-    const otherChildren = list.filter(c =>
-      (c.father_id === m.id ||
-       c.mother_id === m.id) &&
-      !handledChildren.has(c.id) &&
-      !visited.has(c.id)
-    );
-
-    if (otherChildren.length) {
+    if (children.length) {
       html += `
         <div class="tree-connector">│</div>
         <div class="tree-level">
-          ${otherChildren.map(c =>
-            drawFamily(c, next)
-          ).join("")}
+          ${children.map(k => drawGroup(k)).join("")}
         </div>
       `;
     }
@@ -229,37 +232,21 @@ function renderTree() {
     return html + `</div>`;
   }
 
-  const roots = list.filter(m =>
-    !list.some(p =>
-      p.id === m.father_id ||
-      p.id === m.mother_id
-    )
-  );
+  let html = `<div class="tree-level">`;
 
-  let html = `
-    <div class="tree-level">
-  `;
-
-  for (const root of roots) {
-    const hasHusband = spouseLinks.some(s =>
-      s.wife_id === root.id &&
-      list.some(m => m.id === s.husband_id)
-    );
-
-    if (!hasHusband && !visited.has(root.id)) {
-      html += drawFamily(root);
+  for (const [key, group] of groups) {
+    if (group.parents.size === 0) {
+      html += drawGroup(key);
     }
   }
 
-  for (const m of list) {
-    if (!visited.has(m.id)) {
-      html += drawFamily(m);
+  for (const key of groups.keys()) {
+    if (!visited.has(key)) {
+      html += drawGroup(key);
     }
   }
 
-  html += `</div>`;
-
-  area.innerHTML = html;
+  area.innerHTML = html + `</div>`;
 }
 
 $("#tree-branch").addEventListener("change",renderTree);
