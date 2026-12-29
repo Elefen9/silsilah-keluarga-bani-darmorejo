@@ -157,7 +157,44 @@ function renderTree() {
     }
   }
 
-  const visited = new Set();
+    // Menentukan generasi setiap kelompok keluarga
+  const depthCache = new Map();
+
+  function getDepth(key, path = new Set()) {
+    if (depthCache.has(key)) {
+      return depthCache.get(key);
+    }
+
+    if (path.has(key)) return 0;
+
+    const nextPath = new Set(path);
+    nextPath.add(key);
+
+    const group = groups.get(key);
+    let depth = 0;
+
+    for (const p of group.parents) {
+      depth = Math.max(
+        depth,
+        getDepth(p, nextPath) + 1
+      );
+    }
+
+    depthCache.set(key, depth);
+    return depth;
+  }
+
+  const generations = new Map();
+
+  for (const [key, group] of groups) {
+    const depth = getDepth(key);
+
+    if (!generations.has(depth)) {
+      generations.set(depth, []);
+    }
+
+    generations.get(depth).push(key);
+  }
 
   function node(m) {
     return `
@@ -170,23 +207,24 @@ function renderTree() {
     `;
   }
 
-  function drawGroup(key) {
-    if (visited.has(key)) return "";
-
-    visited.add(key);
-
+  function birthOrder(key) {
     const group = groups.get(key);
-    const people = [...group.people];
 
-    const husbands = links
-      .filter(s => people.some(m => m.id === s.id))
-      .map(s => s.husband_id);
+    const child = group.people.find(m =>
+      ids.has(m.father_id) ||
+      ids.has(m.mother_id)
+    );
 
+    return child?.birth_date || "9999-12-31";
+  }
+
+  function drawFamily(key) {
+    const group = groups.get(key);
     const ordered = [];
     const used = new Set();
 
     function addPerson(id) {
-      const m = people.find(p => p.id === id);
+      const m = group.people.find(p => p.id === id);
 
       if (m && !used.has(id)) {
         ordered.push(m);
@@ -195,71 +233,49 @@ function renderTree() {
     }
 
     for (const s of links) {
-      if (!people.some(m => m.id === s.husband_id)) {
-        continue;
-      }
+      if (!group.people.some(
+        m => m.id === s.husband_id
+      )) continue;
 
       addPerson(s.husband_id);
       addPerson(s.wife_id);
     }
 
-    people.forEach(m => addPerson(m.id));
+    group.people.forEach(m => addPerson(m.id));
 
-    let html = `
-      <div class="family-group"
-        style="display:flex;flex-direction:column;
-        align-items:center;flex-shrink:0;margin:12px;">
-        <div style="display:flex;align-items:center;
-          justify-content:center;gap:8px;">
-    `;
-
-    html += ordered.map(m => node(m)).join(" ─ ");
-
-    html += `</div>`;
-
-    const children = [...group.children]
-  .filter(k => !visited.has(k))
-  .sort((a, b) => {
-    const childA = groups.get(a).people.find(m =>
-      m.father_id || m.mother_id
-    );
-    const childB = groups.get(b).people.find(m =>
-      m.father_id || m.mother_id
-    );
-
-    const dateA = childA?.birth_date || "9999-12-31";
-    const dateB = childB?.birth_date || "9999-12-31";
-
-    return dateA.localeCompare(dateB);
-  });
-
-    if (children.length) {
-      html += `
-        <div class="tree-connector">│</div>
-        <div class="tree-level">
-          ${children.map(k => drawGroup(k)).join("")}
+    return `
+      <div class="family-group">
+        <div style="
+          display:flex;
+          align-items:center;
+          gap:8px;
+        ">
+          ${ordered.map(node).join(" ─ ")}
         </div>
-      `;
-    }
-
-    return html + `</div>`;
+      </div>
+    `;
   }
 
-  let html = `<div class="tree-level">`;
+  let html = "";
 
-  for (const [key, group] of groups) {
-    if (group.parents.size === 0) {
-      html += drawGroup(key);
-    }
+  const depths = [...generations.keys()]
+    .sort((a, b) => a - b);
+
+  for (const depth of depths) {
+    const keys = generations.get(depth);
+
+    keys.sort((a, b) =>
+      birthOrder(a).localeCompare(birthOrder(b))
+    );
+
+    html += `
+      <div class="tree-level">
+        ${keys.map(drawFamily).join("")}
+      </div>
+    `;
   }
 
-  for (const key of groups.keys()) {
-    if (!visited.has(key)) {
-      html += drawGroup(key);
-    }
-  }
-
-  area.innerHTML = html + `</div>`;
+  area.innerHTML = html;
 }
 
 $("#tree-branch").addEventListener("change",renderTree);
