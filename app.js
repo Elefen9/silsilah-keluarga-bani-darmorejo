@@ -61,7 +61,9 @@ function renderAll(){
     </div>
     <div>
       <h3>${escapeHTML(m.full_name)}</h3>
-      <p>${m.birth_date ? dateText(m.birth_date) : "Tanggal lahir belum diisi"}${m.death_date
+      <p>${m.birth_date
+      ? dateText(m.birth_date)
+      : (m.birth_year || "Tahun lahir belum diisi")}${m.death_date
       ? dateText(m.death_date)
       : (m.death_year || "")}</p>
       <p>${escapeHTML(branches.find(b=>b.id===m.branch_id)?.name || "Cabang belum ditentukan")}</p>
