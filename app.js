@@ -576,29 +576,59 @@ function renderTree() {
       `);
     }
 
+    
     // Garis orang tua menuju anak.
-    for (const [key, group] of groups) {
-      if (!group.children.size) continue;
+    // Kelompokkan anak berdasarkan pasangan orang tua yang sama.
+    const siblingGroups = new Map();
 
-      const parentFamily = canvas.querySelector(
-        `[data-family-id="${CSS.escape(key)}"]`
+    for (const [childKey, childGroup] of groups) {
+      if (!childGroup.parents.size) continue;
+
+      const parentKeys = [...childGroup.parents].sort();
+      const signature = parentKeys.join("|");
+
+      if (!siblingGroups.has(signature)) {
+        siblingGroups.set(signature, {
+          parents: parentKeys,
+          children: []
+        });
+      }
+
+      siblingGroups.get(signature).children.push(childKey);
+    }
+
+    // Gambar satu jalur untuk setiap kelompok saudara.
+    for (const siblingGroup of siblingGroups.values()) {
+      const parentElements = siblingGroup.parents
+        .map(key => canvas.querySelector(
+          `[data-family-id="${CSS.escape(key)}"]`
+        ))
+        .filter(Boolean);
+
+      if (!parentElements.length) continue;
+
+      const parentRects = parentElements.map(el =>
+        el.getBoundingClientRect()
       );
 
-      if (!parentFamily) continue;
+      const parentLeft = Math.min(
+        ...parentRects.map(r => r.left)
+      );
 
-      const parentRect = parentFamily.getBoundingClientRect();
+      const parentRight = Math.max(
+        ...parentRects.map(r => r.right)
+      );
 
       const parentX =
-        parentRect.left - rect.left + parentRect.width / 2;
+        (parentLeft + parentRight) / 2 - rect.left;
 
       const parentY =
-        parentRect.bottom - rect.top;
+        Math.max(...parentRects.map(r => r.bottom)) - rect.top;
 
-      // Mengambil semua kelompok anak dari keluarga ini.
-      const children = [...group.children]
-        .map(childKey => {
+      const children = siblingGroup.children
+        .map(key => {
           const el = canvas.querySelector(
-            `[data-family-id="${CSS.escape(childKey)}"]`
+            `[data-family-id="${CSS.escape(key)}"]`
           );
 
           if (!el) return null;
@@ -621,29 +651,24 @@ function renderTree() {
       const leftX = Math.min(...childXs);
       const rightX = Math.max(...childXs);
 
-      // Garis utama dari orang tua dan cabang horizontal anak.
-      paths.push(`
-        <path
-          d="
-            M ${parentX} ${parentY}
-            V ${branchY}
-            M ${leftX} ${branchY}
-            H ${rightX}
-          "
-          class="line-parent"
-        />
-      `);
+      paths.push(
+        `<path d="
+          M ${parentX} ${parentY}
+          V ${branchY}
+          M ${leftX} ${branchY}
+          H ${rightX}
+        " class="line-parent"/>`
+      );
 
-      // Garis turun ke masing-masing anak.
-        for (const child of children) {
-    paths.push(
-      `<path d="
-        M ${child.x} ${branchY}
-        V ${child.top}
-      " class="line-parent"/>`
-    );
-  }
-}
+      for (const child of children) {
+        paths.push(
+          `<path d="
+            M ${child.x} ${branchY}
+            V ${child.top}
+          " class="line-parent"/>`
+        );
+      }
+    }
 
     svg.innerHTML = paths.join("");
   }
