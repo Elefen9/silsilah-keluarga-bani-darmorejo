@@ -215,7 +215,10 @@ function renderTree() {
       ids.has(m.mother_id)
     );
 
-    return child?.birth_date || "9999-12-31";
+    return child?.birth_date ||
+  (child?.birth_year
+    ? `${child.birth_year}-01-01`
+    : "9999-12-31");
   }
 
   function drawFamily(key) {
