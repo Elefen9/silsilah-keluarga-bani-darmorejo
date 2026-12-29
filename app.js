@@ -284,7 +284,13 @@ function parentOrder(key) {
   for (const depth of depths) {
     const keys = generations.get(depth);
 
-    keys.sort((a, b) => birthOrder(a).localeCompare(birthOrder(b)));
+    keys.sort((a, b) => {
+  const parentA = parentOrder(a);
+  const parentB = parentOrder(b);
+
+  return parentA.localeCompare(parentB) ||
+    birthOrder(a).localeCompare(birthOrder(b));
+});
 
     html += `
       <div class="tree-level" data-depth="${depth}">
