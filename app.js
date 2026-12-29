@@ -268,6 +268,7 @@ function renderAll() {
    BAGAN SILSILAH KELUARGA
 ========================================================= */
 
+
 function renderTree() {
   const id = $("#tree-branch").value;
   const area = $("#tree-area");
@@ -326,12 +327,12 @@ function renderTree() {
     groups.get(key).people.push(m);
   }
 
-  // Hubungan orang tua dan anak.
+  // Hubungan orang tua untuk menentukan kedalaman generasi.
   for (const m of list) {
     const child = find(m.id);
 
     for (const p of [m.father_id, m.mother_id]) {
-      if (!ids.has(p)) continue;
+      if (!p || !ids.has(p)) continue;
 
       const elder = find(p);
 
@@ -390,10 +391,9 @@ function renderTree() {
     generations.get(depth).push(key);
   }
 
-  // Mengurutkan keluarga anak berdasarkan posisi keluarga orang tua.
-  // Anak dari orang tua yang sama diletakkan berdekatan.
   const depths = [...generations.keys()].sort((a, b) => a - b);
 
+  // Mengurutkan keluarga anak berdasarkan posisi orang tua.
   for (let i = 0; i < depths.length; i++) {
     const depth = depths[i];
     const keys = generations.get(depth);
@@ -427,8 +427,7 @@ function renderTree() {
     );
   }
 
-  // Urutan anggota dalam kelompok:
-  // suami, lalu istri sesuai urutan pernikahan.
+  // Urutan anggota: suami, lalu istri sesuai urutan pernikahan.
   function orderedPeople(key) {
     const people = groups.get(key).people;
     const result = [];
@@ -522,7 +521,7 @@ function renderTree() {
 
   area.innerHTML = html;
 
-  // Menggambar garis berdasarkan posisi kotak yang sebenarnya.
+  // Menggambar garis berdasarkan posisi kotak sebenarnya.
   function drawLines() {
     const canvas = area.querySelector(".tree-canvas");
     const svg = area.querySelector(".tree-lines");
@@ -537,11 +536,13 @@ function renderTree() {
     svg.setAttribute("height", height);
     svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
 
-    function center(el) {
+    function position(el) {
       const r = el.getBoundingClientRect();
 
       return {
         x: r.left - rect.left + r.width / 2,
+        left: r.left - rect.left,
+        right: r.right - rect.left,
         top: r.top - rect.top,
         bottom: r.bottom - rect.top
       };
@@ -563,8 +564,8 @@ function renderTree() {
 
       if (people.length < 2) continue;
 
-      const first = center(people[0]);
-      const last = center(people[people.length - 1]);
+      const first = position(people[0]);
+      const last = position(people[people.length - 1]);
 
       const y = first.top + (first.bottom - first.top) / 2;
 
@@ -576,56 +577,81 @@ function renderTree() {
       `);
     }
 
-    
-    // Garis orang tua menuju anak.
-    // Kelompokkan anak berdasarkan pasangan orang tua yang sama.
+    /*
+      PENTING:
+      Kelompok saudara sekarang dibuat berdasarkan ID ayah dan ibu
+      yang benar-benar tercatat pada setiap anggota.
+
+      Jadi anak dari istri pertama dan anak dari istri kedua
+      tidak akan tercampur meskipun ayahnya sama.
+    */
     const siblingGroups = new Map();
 
-    for (const [childKey, childGroup] of groups) {
-      if (!childGroup.parents.size) continue;
+    for (const child of list) {
+      const fatherId = child.father_id || "";
+      const motherId = child.mother_id || "";
 
-      const parentKeys = [...childGroup.parents].sort();
-      const signature = parentKeys.join("|");
+      if (!fatherId && !motherId) continue;
+
+      const signature = JSON.stringify([
+        fatherId,
+        motherId
+      ]);
+
+      const childKey = find(child.id);
 
       if (!siblingGroups.has(signature)) {
         siblingGroups.set(signature, {
-          parents: parentKeys,
-          children: []
+          fatherId,
+          motherId,
+          children: new Set()
         });
       }
 
-      siblingGroups.get(signature).children.push(childKey);
+      siblingGroups.get(signature).children.add(childKey);
     }
 
-    // Gambar satu jalur untuk setiap kelompok saudara.
+    // Gambar jalur untuk setiap pasangan orang tua.
     for (const siblingGroup of siblingGroups.values()) {
-      const parentElements = siblingGroup.parents
-        .map(key => canvas.querySelector(
-          `[data-family-id="${CSS.escape(key)}"]`
-        ))
-        .filter(Boolean);
+      const parentElements = [];
+
+      // Ambil kotak ayah yang tepat.
+      if (siblingGroup.fatherId && ids.has(siblingGroup.fatherId)) {
+        const fatherNode = canvas.querySelector(
+          `[data-person-id="${CSS.escape(siblingGroup.fatherId)}"]`
+        );
+
+        if (fatherNode) {
+          parentElements.push(fatherNode);
+        }
+      }
+
+      // Ambil kotak ibu yang tepat.
+      if (siblingGroup.motherId && ids.has(siblingGroup.motherId)) {
+        const motherNode = canvas.querySelector(
+          `[data-person-id="${CSS.escape(siblingGroup.motherId)}"]`
+        );
+
+        if (motherNode) {
+          parentElements.push(motherNode);
+        }
+      }
 
       if (!parentElements.length) continue;
 
-      const parentRects = parentElements.map(el =>
-        el.getBoundingClientRect()
-      );
-
-      const parentLeft = Math.min(
-        ...parentRects.map(r => r.left)
-      );
-
-      const parentRight = Math.max(
-        ...parentRects.map(r => r.right)
-      );
+      // Titik tengah berdasarkan kotak orang tua yang sebenarnya.
+      const parentPositions = parentElements.map(position);
 
       const parentX =
-        (parentLeft + parentRight) / 2 - rect.left;
+        parentPositions.reduce((sum, p) => sum + p.x, 0) /
+        parentPositions.length;
 
-      const parentY =
-        Math.max(...parentRects.map(r => r.bottom)) - rect.top;
+      const parentY = Math.max(
+        ...parentPositions.map(p => p.bottom)
+      );
 
-      const children = siblingGroup.children
+      // Ambil kotak anak-anak dari pasangan tersebut.
+      const children = [...siblingGroup.children]
         .map(key => {
           const el = canvas.querySelector(
             `[data-family-id="${CSS.escape(key)}"]`
@@ -633,11 +659,11 @@ function renderTree() {
 
           if (!el) return null;
 
-          const r = el.getBoundingClientRect();
+          const p = position(el);
 
           return {
-            x: r.left - rect.left + r.width / 2,
-            top: r.top - rect.top
+            x: p.x,
+            top: p.top
           };
         })
         .filter(Boolean);
@@ -651,22 +677,30 @@ function renderTree() {
       const leftX = Math.min(...childXs);
       const rightX = Math.max(...childXs);
 
-      paths.push(
-        `<path d="
-          M ${parentX} ${parentY}
-          V ${branchY}
-          M ${leftX} ${branchY}
-          H ${rightX}
-        " class="line-parent"/>`
-      );
+      // Garis turun dari orang tua dan garis mendatar saudara.
+      paths.push(`
+        <path
+          d="
+            M ${parentX} ${parentY}
+            V ${branchY}
+            M ${leftX} ${branchY}
+            H ${rightX}
+          "
+          class="line-parent"
+        />
+      `);
 
+      // Garis menuju masing-masing anak.
       for (const child of children) {
-        paths.push(
-          `<path d="
-            M ${child.x} ${branchY}
-            V ${child.top}
-          " class="line-parent"/>`
-        );
+        paths.push(`
+          <path
+            d="
+              M ${child.x} ${branchY}
+              V ${child.top}
+            "
+            class="line-parent"
+          />
+        `);
       }
     }
 
@@ -692,7 +726,6 @@ function renderTree() {
   window.treeResizeHandler = drawLines;
   window.addEventListener("resize", window.treeResizeHandler);
 }
-
 
 /* =========================================================
    FILTER DAN PEMBERITAHUAN
