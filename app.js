@@ -1,43 +1,140 @@
-/* Konfigurasi: isi URL dan anon key dari project Supabase Anda. Jangan pernah memasukkan service_role key ke website. */
+
+/* =========================================================
+   KONFIGURASI SUPABASE
+   Gunakan anon/publishable key, jangan gunakan service_role.
+========================================================= */
+
 const SUPABASE_URL = "https://ukbmzgrpwvtouvcucimb.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_qO1Z2AX8QPqa_4kdNz7F_g_NSDrXQ8g";
-const configured = SUPABASE_URL.startsWith("https://") && !SUPABASE_URL.includes("ISI_");
-const db = configured ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
 
-let currentUser = null, members = [], branches = [], events = [], photos = [], spouseLinks = [];
+const configured =
+  SUPABASE_URL.startsWith("https://") &&
+  !SUPABASE_URL.includes("ISI_");
+
+const db = configured
+  ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+  : null;
+
+
+/* =========================================================
+   DATA UTAMA
+========================================================= */
+
+let currentUser = null;
+let members = [];
+let branches = [];
+let events = [];
+let photos = [];
+let spouseLinks = [];
+
 const $ = s => document.querySelector(s);
-const escapeHTML = s => String(s ?? "").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const dateText = d => d ? new Date(d+"T00:00:00").toLocaleDateString("id-ID",{day:"numeric",month:"long",year:"numeric"}) : "Tanggal belum diisi";
 
-function go(view){document.querySelectorAll(".view").forEach(x=>x.classList.toggle("active",x.id==="view-"+view));document.querySelectorAll(".nav-link").forEach(x=>x.classList.toggle("active",x.dataset.view===view));window.scrollTo({top:0,behavior:"smooth"});}
-document.querySelectorAll("[data-view]").forEach(b=>b.addEventListener("click",()=>go(b.dataset.view)));
-document.querySelectorAll("[data-go]").forEach(b=>b.addEventListener("click",()=>go(b.dataset.go)));
+const escapeHTML = s =>
+  String(s ?? "").replace(/[&<>"']/g, c => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  }[c]));
 
-function demoData(){
-  members=[{id:"demo1",full_name:"Contoh Leluhur",nickname:"",birth_date:null,death_date:null,life_status:"unknown",branch_id:"demo",biography:"Profil contoh. Ganti dengan data keluarga Anda.",photo_url:null,father_id:null,mother_id:null},
-  {id:"demo2",full_name:"Contoh Anggota",nickname:"",birth_date:null,death_date:null,life_status:"living",branch_id:"demo",biography:"Tambahkan cerita kehidupan, pekerjaan, pendidikan, dan kenangan.",photo_url:null,father_id:"demo1",mother_id:null}];
-  branches=[{id:"demo",name:"Cabang contoh"}];events=[];photos=[];
+const dateText = d =>
+  d
+    ? new Date(d + "T00:00:00").toLocaleDateString("id-ID", {
+        day: "numeric",
+        month: "long",
+        year: "numeric"
+      })
+    : "Tanggal belum diisi";
+
+
+/* =========================================================
+   NAVIGASI
+========================================================= */
+
+function go(view) {
+  document.querySelectorAll(".view").forEach(x =>
+    x.classList.toggle("active", x.id === "view-" + view)
+  );
+
+  document.querySelectorAll(".nav-link").forEach(x =>
+    x.classList.toggle("active", x.dataset.view === view)
+  );
+
+  window.scrollTo({ top: 0, behavior: "smooth" });
 }
-async function loadData(){
 
-  if(!db){
+document.querySelectorAll("[data-view]").forEach(b =>
+  b.addEventListener("click", () => go(b.dataset.view))
+);
+
+document.querySelectorAll("[data-go]").forEach(b =>
+  b.addEventListener("click", () => go(b.dataset.go))
+);
+
+
+/* =========================================================
+   DATA CONTOH
+========================================================= */
+
+function demoData() {
+  members = [
+    {
+      id: "demo1",
+      full_name: "Contoh Leluhur",
+      nickname: "",
+      birth_date: null,
+      death_date: null,
+      life_status: "unknown",
+      branch_id: "demo",
+      biography: "Profil contoh. Ganti dengan data keluarga Anda.",
+      photo_url: null,
+      father_id: null,
+      mother_id: null
+    },
+    {
+      id: "demo2",
+      full_name: "Contoh Anggota",
+      nickname: "",
+      birth_date: null,
+      death_date: null,
+      life_status: "living",
+      branch_id: "demo",
+      biography: "Tambahkan cerita kehidupan, pekerjaan, pendidikan, dan kenangan.",
+      photo_url: null,
+      father_id: "demo1",
+      mother_id: null
+    }
+  ];
+
+  branches = [{ id: "demo", name: "Cabang contoh" }];
+  events = [];
+  photos = [];
+  spouseLinks = [];
+}
+
+
+/* =========================================================
+   MEMUAT DATA SUPABASE
+========================================================= */
+
+async function loadData() {
+  if (!db) {
     demoData();
     renderAll();
     return;
   }
 
-  const [m,b,e,p,s] = await Promise.all([
+  const [m, b, e, p, s] = await Promise.all([
     db.from("members").select("*").order("full_name"),
     db.from("branches").select("*").order("name"),
-    db.from("events").select("*").order("event_date",{ascending:false}),
-    db.from("gallery").select("*").order("created_at",{ascending:false}),
+    db.from("events").select("*").order("event_date", { ascending: false }),
+    db.from("gallery").select("*").order("created_at", { ascending: false }),
     db.from("spouse_links").select("*").order("marriage_order")
   ]);
 
-  if(m.error || b.error || e.error || p.error || s.error){
-    console.error(
-      m.error || b.error || e.error || p.error || s.error
-    );
+  if (m.error || b.error || e.error || p.error || s.error) {
+    console.error(m.error || b.error || e.error || p.error || s.error);
     showNotice("Gagal mengambil data keluarga.");
     return;
   }
@@ -50,45 +147,126 @@ async function loadData(){
 
   renderAll();
 }
-function renderAll(){
-  $("#stats").innerHTML=`<div class="stat"><strong>${members.length}</strong><span>Anggota tercatat</span></div><div class="stat"><strong>${branches.length}</strong><span>Cabang keluarga</span></div><div class="stat"><strong>${events.length}</strong><span>Dokumentasi event</span></div>`;
-  $("#member-grid").innerHTML=members.map(m=>`
-  <article class="member-card">
-    <div class="avatar">
-      ${m.photo_url
-        ? `<img class="avatar" src="${escapeHTML(m.photo_url)}" alt="">`
-        : "♙"}
-    </div>
-    <div>
-      <h3>${escapeHTML(m.full_name)}</h3>
-      <p>${m.birth_date
-      ? dateText(m.birth_date)
-      : (m.birth_year || "Tahun lahir belum diisi")}${m.death_date
-      ? dateText(m.death_date)
-      : (m.death_year || "")}</p>
-      <p>${escapeHTML(branches.find(b=>b.id===m.branch_id)?.name || "Cabang belum ditentukan")}</p>
-      ${currentUser ? `
-       <div class="form-actions">
-         <button type="button" class="outline-btn"
-           data-edit-member="${escapeHTML(m.id)}">
-           Edit
-         </button>
 
-         <button type="button" class="outline-btn"
-           data-delete-member="${escapeHTML(m.id)}">
-           Hapus
-        </button>
-      </div>
-`     : ""}
+
+/* =========================================================
+   MENAMPILKAN SELURUH DATA
+========================================================= */
+
+function renderAll() {
+  $("#stats").innerHTML = `
+    <div class="stat">
+      <strong>${members.length}</strong>
+      <span>Anggota tercatat</span>
     </div>
-  </article>
-`).join("") || '<div class="empty-state">Belum ada anggota yang ditambahkan.</div>';
-  const opts=branches.map(b=>`<option value="${escapeHTML(b.id)}">${escapeHTML(b.name)}</option>`).join("");
-  $("#branch-filter").innerHTML='<option value="">Semua cabang</option>'+opts;$("#tree-branch").innerHTML='<option value="">Pilih cabang keluarga</option>'+opts;
-  $("#event-list").innerHTML=events.map(e=>`<article class="event-card"><div class="event-date">${dateText(e.event_date)}</div><h3>${escapeHTML(e.title)}</h3><p>${escapeHTML(e.location||"Lokasi belum ditentukan")}</p><p>${escapeHTML(e.description||"")}</p></article>`).join("")||'<div class="empty-state">Belum ada event keluarga.</div>';
-  $("#gallery-grid").innerHTML=photos.map(p=>`<div class="gallery-item">${p.image_url?`<img src="${escapeHTML(p.image_url)}" alt="">`:""}<span>${escapeHTML(p.caption||"Kenangan keluarga")}</span></div>`).join("")||'<div class="empty-state">Belum ada foto di galeri.</div>';
+    <div class="stat">
+      <strong>${branches.length}</strong>
+      <span>Cabang keluarga</span>
+    </div>
+    <div class="stat">
+      <strong>${events.length}</strong>
+      <span>Dokumentasi event</span>
+    </div>
+  `;
+
+  $("#member-grid").innerHTML = members.map(m => `
+    <article class="member-card">
+      <div class="avatar">
+        ${
+          m.photo_url
+            ? `<img class="avatar" src="${escapeHTML(m.photo_url)}" alt="">`
+            : "♙"
+        }
+      </div>
+
+      <div>
+        <h3>${escapeHTML(m.full_name)}</h3>
+
+        <p>
+          ${
+            m.birth_date
+              ? dateText(m.birth_date)
+              : (m.birth_year || "Tahun lahir belum diisi")
+          }
+          ${
+            m.death_date
+              ? dateText(m.death_date)
+              : (m.death_year || "")
+          }
+        </p>
+
+        <p>
+          ${escapeHTML(
+            branches.find(b => b.id === m.branch_id)?.name ||
+            "Cabang belum ditentukan"
+          )}
+        </p>
+
+        ${
+          currentUser
+            ? `
+              <div class="form-actions">
+                <button
+                  type="button"
+                  class="outline-btn"
+                  data-edit-member="${escapeHTML(m.id)}"
+                >Edit</button>
+
+                <button
+                  type="button"
+                  class="outline-btn"
+                  data-delete-member="${escapeHTML(m.id)}"
+                >Hapus</button>
+              </div>
+            `
+            : ""
+        }
+      </div>
+    </article>
+  `).join("") ||
+    '<div class="empty-state">Belum ada anggota yang ditambahkan.</div>';
+
+  const opts = branches.map(b => `
+    <option value="${escapeHTML(b.id)}">
+      ${escapeHTML(b.name)}
+    </option>
+  `).join("");
+
+  $("#branch-filter").innerHTML =
+    '<option value="">Semua cabang</option>' + opts;
+
+  $("#tree-branch").innerHTML =
+    '<option value="">Pilih cabang keluarga</option>' + opts;
+
+  $("#event-list").innerHTML = events.map(e => `
+    <article class="event-card">
+      <div class="event-date">${dateText(e.event_date)}</div>
+      <h3>${escapeHTML(e.title)}</h3>
+      <p>${escapeHTML(e.location || "Lokasi belum ditentukan")}</p>
+      <p>${escapeHTML(e.description || "")}</p>
+    </article>
+  `).join("") ||
+    '<div class="empty-state">Belum ada event keluarga.</div>';
+
+  $("#gallery-grid").innerHTML = photos.map(p => `
+    <div class="gallery-item">
+      ${
+        p.image_url
+          ? `<img src="${escapeHTML(p.image_url)}" alt="">`
+          : ""
+      }
+      <span>${escapeHTML(p.caption || "Kenangan keluarga")}</span>
+    </div>
+  `).join("") ||
+    '<div class="empty-state">Belum ada foto di galeri.</div>';
+
   renderTree();
 }
+
+
+/* =========================================================
+   BAGAN SILSILAH KELUARGA
+========================================================= */
 
 function renderTree() {
   const id = $("#tree-branch").value;
@@ -118,19 +296,25 @@ function renderTree() {
 
   const links = spouseLinks
     .filter(s => ids.has(s.husband_id) && ids.has(s.wife_id))
-    .sort((a, b) => (a.marriage_order || 1) - (b.marriage_order || 1));
+    .sort((a, b) =>
+      (a.marriage_order || 1) - (b.marriage_order || 1)
+    );
 
   // Satukan pasangan dalam satu kelompok keluarga.
   for (const s of links) {
     const a = find(s.husband_id);
     const b = find(s.wife_id);
-    if (a !== b) parent.set(b, a);
+
+    if (a !== b) {
+      parent.set(b, a);
+    }
   }
 
   const groups = new Map();
 
   for (const m of list) {
     const key = find(m.id);
+
     if (!groups.has(key)) {
       groups.set(key, {
         people: [],
@@ -138,6 +322,7 @@ function renderTree() {
         children: new Set()
       });
     }
+
     groups.get(key).people.push(m);
   }
 
@@ -157,7 +342,7 @@ function renderTree() {
     }
   }
 
-  // Menentukan generasi.
+  // Menentukan kedalaman generasi.
   const depthCache = new Map();
 
   function getDepth(key, path = new Set()) {
@@ -177,27 +362,73 @@ function renderTree() {
     return depth;
   }
 
-  // Mengurutkan anak berdasarkan kelompok keluarga orang tuanya.
-function parentOrder(key) {
-  const parentKeys = [...groups.get(key).parents];
+  // Urutan berdasarkan tahun/tanggal lahir.
+  function birthOrder(key) {
+    const people = groups.get(key).people;
 
-  if (!parentKeys.length) return birthOrder(key);
+    const dates = people
+      .map(m =>
+        m.birth_date ||
+        (m.birth_year ? `${m.birth_year}-01-01` : "")
+      )
+      .filter(Boolean)
+      .sort();
 
-  return parentKeys
-    .map(parentKey => birthOrder(parentKey))
-    .sort()[0];
-}
-  
+    return dates[0] || "9999-12-31";
+  }
+
+  // Membentuk kelompok generasi.
   const generations = new Map();
 
   for (const key of groups.keys()) {
     const depth = getDepth(key);
 
-    if (!generations.has(depth)) generations.set(depth, []);
+    if (!generations.has(depth)) {
+      generations.set(depth, []);
+    }
+
     generations.get(depth).push(key);
   }
 
-  // Urutan anggota dalam kelompok: suami, lalu istri sesuai urutan.
+  // Mengurutkan keluarga anak berdasarkan posisi keluarga orang tua.
+  // Anak dari orang tua yang sama diletakkan berdekatan.
+  const depths = [...generations.keys()].sort((a, b) => a - b);
+
+  for (let i = 0; i < depths.length; i++) {
+    const depth = depths[i];
+    const keys = generations.get(depth);
+
+    if (i === 0) {
+      keys.sort((a, b) =>
+        birthOrder(a).localeCompare(birthOrder(b))
+      );
+      continue;
+    }
+
+    const previousDepth = depths[i - 1];
+    const previousKeys = generations.get(previousDepth);
+    const previousIndex = new Map(
+      previousKeys.map((key, index) => [key, index])
+    );
+
+    function parentPosition(key) {
+      const positions = [...groups.get(key).parents]
+        .map(parentKey => previousIndex.get(parentKey))
+        .filter(index => index !== undefined);
+
+      return positions.length
+        ? Math.min(...positions)
+        : Number.MAX_SAFE_INTEGER;
+    }
+
+    keys.sort((a, b) =>
+      parentPosition(a) - parentPosition(b) ||
+      birthOrder(a).localeCompare(birthOrder(b))
+    );
+  }
+
+  // Urutan anggota dalam kelompok:
+  // suami, lalu istri sesuai urutan pernikahan.
   function orderedPeople(key) {
     const people = groups.get(key).people;
     const result = [];
@@ -219,12 +450,15 @@ function parentOrder(key) {
     }
 
     for (const m of people) {
-      if (!used.has(m.id)) result.push(m);
+      if (!used.has(m.id)) {
+        result.push(m);
+      }
     }
 
     return result;
   }
 
+  // Menampilkan tahun lahir dan meninggal.
   function yearText(m) {
     const birth = m.birth_date
       ? m.birth_date.slice(0, 4)
@@ -237,9 +471,11 @@ function parentOrder(key) {
     if (birth && death) return `${birth} – ${death}`;
     if (birth) return `${birth} –`;
     if (death) return `– ${death}`;
+
     return "";
   }
 
+  // Kotak setiap anggota keluarga.
   function node(m) {
     return `
       <div class="tree-node" data-person-id="${escapeHTML(m.id)}">
@@ -249,18 +485,7 @@ function parentOrder(key) {
     `;
   }
 
-  function birthOrder(key) {
-    const people = groups.get(key).people;
-
-    const dates = people
-      .map(m => m.birth_date || (m.birth_year ? `${m.birth_year}-01-01` : ""))
-      .filter(Boolean)
-      .sort();
-
-    return dates[0] || "9999-12-31";
-  }
-
-  // Buat isi setiap kelompok pasangan.
+  // Kotak satu keluarga.
   function drawFamily(key) {
     const people = orderedPeople(key);
 
@@ -273,24 +498,14 @@ function parentOrder(key) {
     `;
   }
 
-  // Gambar generasi dan hubungan antarkeluarga.
+  // Membuat tampilan generasi.
   let html = `
     <div class="tree-canvas">
       <div class="tree-generations">
   `;
 
-  const depths = [...generations.keys()].sort((a, b) => a - b);
-
   for (const depth of depths) {
     const keys = generations.get(depth);
-
-    keys.sort((a, b) => {
-  const parentA = parentOrder(a);
-  const parentB = parentOrder(b);
-
-  return parentA.localeCompare(parentB) ||
-    birthOrder(a).localeCompare(birthOrder(b));
-});
 
     html += `
       <div class="tree-level" data-depth="${depth}">
@@ -307,7 +522,7 @@ function parentOrder(key) {
 
   area.innerHTML = html;
 
-  // Gambar garis berdasarkan posisi kotak yang sebenarnya.
+  // Menggambar garis berdasarkan posisi kotak yang sebenarnya.
   function drawLines() {
     const canvas = area.querySelector(".tree-canvas");
     const svg = area.querySelector(".tree-lines");
@@ -324,6 +539,7 @@ function parentOrder(key) {
 
     function center(el) {
       const r = el.getBoundingClientRect();
+
       return {
         x: r.left - rect.left + r.width / 2,
         top: r.top - rect.top,
@@ -333,7 +549,7 @@ function parentOrder(key) {
 
     const paths = [];
 
-    // Garis pasangan.
+    // Garis pasangan suami dan istri.
     for (const key of groups.keys()) {
       const family = canvas.querySelector(
         `[data-family-id="${CSS.escape(key)}"]`
@@ -341,7 +557,9 @@ function parentOrder(key) {
 
       if (!family) continue;
 
-      const people = [...family.querySelectorAll(".tree-node")];
+      const people = [
+        ...family.querySelectorAll(".tree-node")
+      ];
 
       if (people.length < 2) continue;
 
@@ -350,83 +568,84 @@ function parentOrder(key) {
 
       const y = first.top + (first.bottom - first.top) / 2;
 
-      paths.push(
-        `<path d="M ${first.x} ${y} H ${last.x}" class="line-spouse"/>`
-      );
+      paths.push(`
+        <path
+          d="M ${first.x} ${y} H ${last.x}"
+          class="line-spouse"
+        />
+      `);
     }
 
     // Garis orang tua menuju anak.
-for (const [key, group] of groups) {
-  if (!group.children.size) continue;
+    for (const [key, group] of groups) {
+      if (!group.children.size) continue;
 
-  const parentFamily = canvas.querySelector(
-    `[data-family-id="${CSS.escape(key)}"]`
-  );
-
-  if (!parentFamily) continue;
-
-  const parentNodes = [
-    ...parentFamily.querySelectorAll(".tree-node")
-  ];
-
-  if (!parentNodes.length) continue;
-
-  // Titik tengah bagian bawah kelompok orang tua.
-  const parentRect = parentFamily.getBoundingClientRect();
-
-  const parentX =
-    parentRect.left - rect.left + parentRect.width / 2;
-
-  const parentY =
-    parentRect.bottom - rect.top;
-
-  // Ambil semua kelompok anak.
-  const children = [...group.children]
-    .map(childKey => {
-      const el = canvas.querySelector(
-        `[data-family-id="${CSS.escape(childKey)}"]`
+      const parentFamily = canvas.querySelector(
+        `[data-family-id="${CSS.escape(key)}"]`
       );
 
-      if (!el) return null;
+      if (!parentFamily) continue;
 
-      const r = el.getBoundingClientRect();
+      const parentRect = parentFamily.getBoundingClientRect();
 
-      return {
-        x: r.left - rect.left + r.width / 2,
-        top: r.top - rect.top
-      };
-    })
-    .filter(Boolean);
+      const parentX =
+        parentRect.left - rect.left + parentRect.width / 2;
 
-  if (!children.length) continue;
+      const parentY =
+        parentRect.bottom - rect.top;
 
-  const branchY =
-    (parentY + Math.min(...children.map(c => c.top))) / 2;
+      // Mengambil semua kelompok anak dari keluarga ini.
+      const children = [...group.children]
+        .map(childKey => {
+          const el = canvas.querySelector(
+            `[data-family-id="${CSS.escape(childKey)}"]`
+          );
 
-  const childXs = children.map(c => c.x);
-  const leftX = Math.min(...childXs);
-  const rightX = Math.max(...childXs);
+          if (!el) return null;
 
-  paths.push(
-    `<path d="
-      M ${parentX} ${parentY}
-      V ${branchY}
-      M ${leftX} ${branchY}
-      H ${rightX}
-    " class="line-parent"/>`
-  );
+          const r = el.getBoundingClientRect();
 
-  for (const child of children) {
-    paths.push(
-      `<path d="
-        M ${child.x} ${branchY}
-        V ${child.top}
-      " class="line-parent"/>`
-    );
-  }
-}
+          return {
+            x: r.left - rect.left + r.width / 2,
+            top: r.top - rect.top
+          };
+        })
+        .filter(Boolean);
+
+      if (!children.length) continue;
+
+      const branchY =
+        (parentY + Math.min(...children.map(c => c.top))) / 2;
+
+      const childXs = children.map(c => c.x);
+      const leftX = Math.min(...childXs);
+      const rightX = Math.max(...childXs);
+
+      // Garis utama dari orang tua dan cabang horizontal anak.
+      paths.push(`
+        <path
+          d="
+            M ${parentX} ${parentY}
+            V ${branchY}
+            M ${leftX} ${branchY}
+            H ${rightX}
+          "
+          class="line-parent"
+        />
+      `);
+
+      // Garis turun ke masing-masing anak.
+      for (const child of children) {
+        paths.push(`
+          <path
+            d="M ${child.x} ${branchY} V ${child.top}"
+            class="line-parent"
+          />
+        `);
+      }
     }
 
+    // Semua garis dimasukkan ke SVG.
     svg.innerHTML = paths.join("");
   }
 
@@ -442,19 +661,124 @@ for (const [key, group] of groups) {
   window.treeResizeObserver = new ResizeObserver(drawLines);
   window.treeResizeObserver.observe(area);
 
-  window.addEventListener("resize", drawLines);
+  if (window.treeResizeHandler) {
+    window.removeEventListener("resize", window.treeResizeHandler);
+  }
+
+  window.treeResizeHandler = drawLines;
+  window.addEventListener("resize", window.treeResizeHandler);
 }
 
-$("#tree-branch").addEventListener("change",renderTree);
-$("#member-search").addEventListener("input",e=>{const q=e.target.value.toLowerCase();document.querySelectorAll(".member-card").forEach(c=>c.style.display=c.textContent.toLowerCase().includes(q)?"":"none");});
-$("#branch-filter").addEventListener("change",e=>{const id=e.target.value;document.querySelectorAll(".member-card").forEach((c,i)=>c.style.display=!id||members[i]?.branch_id===id?"":"none");});
-function showNotice(msg){console.info(msg);}
-function openModal(title,html){$("#modal-title").textContent=title;$("#modal-content").innerHTML=html;$("#modal").showModal();}
-function requireAdmin(){if(!currentUser){$("#auth-modal").showModal();return false;}return true;}
-$("#admin-button").addEventListener("click",async()=>{if(currentUser){if(confirm("Keluar dari akun admin?")){await db.auth.signOut();currentUser=null;document.body.classList.remove("is-admin");$("#admin-button").textContent="Masuk Admin";}}else $("#auth-modal").showModal();});
-$("#cancel-login").addEventListener("click",()=>$("#auth-modal").close());
-$("#login-form").addEventListener("submit",async e=>{e.preventDefault();if(!db){$("#login-message").textContent="Hubungkan Supabase terlebih dahulu. Lihat README.";return;}const {data,error}=await db.auth.signInWithPassword({email:$("#login-email").value,password:$("#login-password").value});if(error){$("#login-message").textContent=error.message;return;}currentUser=data.user;document.body.classList.add("is-admin");$("#admin-button").textContent="Keluar Admin";$("#auth-modal").close();await loadData();});
-async function refreshSession(){if(!db)return;const {data}=await db.auth.getSession();currentUser=data.session?.user||null;if(currentUser){document.body.classList.add("is-admin");$("#admin-button").textContent="Keluar Admin";}}
+
+/* =========================================================
+   FILTER DAN PEMBERITAHUAN
+========================================================= */
+
+$("#tree-branch").addEventListener("change", renderTree);
+
+$("#member-search").addEventListener("input", e => {
+  const q = e.target.value.toLowerCase();
+
+  document.querySelectorAll(".member-card").forEach(c => {
+    c.style.display =
+      c.textContent.toLowerCase().includes(q) ? "" : "none";
+  });
+});
+
+$("#branch-filter").addEventListener("change", e => {
+  const id = e.target.value;
+
+  document.querySelectorAll(".member-card").forEach((c, i) => {
+    c.style.display =
+      !id || members[i]?.branch_id === id ? "" : "none";
+  });
+});
+
+function showNotice(msg) {
+  console.info(msg);
+}
+
+
+/* =========================================================
+   MODAL DAN ADMIN
+========================================================= */
+
+function openModal(title, html) {
+  $("#modal-title").textContent = title;
+  $("#modal-content").innerHTML = html;
+  $("#modal").showModal();
+}
+
+function requireAdmin() {
+  if (!currentUser) {
+    $("#auth-modal").showModal();
+    return false;
+  }
+
+  return true;
+}
+
+$("#admin-button").addEventListener("click", async () => {
+  if (currentUser) {
+    if (confirm("Keluar dari akun admin?")) {
+      await db.auth.signOut();
+      currentUser = null;
+      document.body.classList.remove("is-admin");
+      $("#admin-button").textContent = "Masuk Admin";
+    }
+  } else {
+    $("#auth-modal").showModal();
+  }
+});
+
+$("#cancel-login").addEventListener("click", () =>
+  $("#auth-modal").close()
+);
+
+$("#login-form").addEventListener("submit", async e => {
+  e.preventDefault();
+
+  if (!db) {
+    $("#login-message").textContent =
+      "Hubungkan Supabase terlebih dahulu. Lihat README.";
+    return;
+  }
+
+  const { data, error } = await db.auth.signInWithPassword({
+    email: $("#login-email").value,
+    password: $("#login-password").value
+  });
+
+  if (error) {
+    $("#login-message").textContent = error.message;
+    return;
+  }
+
+  currentUser = data.user;
+  document.body.classList.add("is-admin");
+  $("#admin-button").textContent = "Keluar Admin";
+  $("#auth-modal").close();
+
+  await loadData();
+});
+
+async function refreshSession() {
+  if (!db) return;
+
+  const { data } = await db.auth.getSession();
+  currentUser = data.session?.user || null;
+
+  if (currentUser) {
+    document.body.classList.add("is-admin");
+    $("#admin-button").textContent = "Keluar Admin";
+  }
+}
+
+
+/* =========================================================
+   FORM ANGGOTA KELUARGA
+========================================================= */
+
 function memberForm(memberId = null) {
   if (!requireAdmin()) return;
 
@@ -464,7 +788,7 @@ function memberForm(memberId = null) {
 
   if (memberId && !m) return;
 
-  const options = (selectedId) => members.map(x => `
+  const options = selectedId => members.map(x => `
     <option value="${escapeHTML(x.id)}"
       ${x.id === selectedId ? "selected" : ""}>
       ${escapeHTML(x.full_name)}
@@ -473,62 +797,93 @@ function memberForm(memberId = null) {
 
   openModal(m ? "Edit anggota" : "Tambah anggota", `
     <form id="member-form" class="data-form">
+
       <label>Nama lengkap *
-        <input name="full_name" required
-          value="${escapeHTML(m?.full_name || "")}">
+        <input
+          name="full_name"
+          required
+          value="${escapeHTML(m?.full_name || "")}"
+        >
       </label>
 
       <div class="form-row">
         <label>Nama panggilan
-          <input name="nickname"
-            value="${escapeHTML(m?.nickname || "")}">
+          <input
+            name="nickname"
+            value="${escapeHTML(m?.nickname || "")}"
+          >
         </label>
 
         <label>Status kehidupan
           <select name="life_status">
-            <option value="living" ${m?.life_status === "living" ? "selected" : ""}>Masih hidup</option>
-            <option value="deceased" ${m?.life_status === "deceased" ? "selected" : ""}>Sudah meninggal</option>
-            <option value="unknown" ${!m || m.life_status === "unknown" ? "selected" : ""}>Belum diketahui</option>
+            <option value="living"
+              ${m?.life_status === "living" ? "selected" : ""}>
+              Masih hidup
+            </option>
+
+            <option value="deceased"
+              ${m?.life_status === "deceased" ? "selected" : ""}>
+              Sudah meninggal
+            </option>
+
+            <option value="unknown"
+              ${!m || m.life_status === "unknown" ? "selected" : ""}>
+              Belum diketahui
+            </option>
           </select>
         </label>
       </div>
 
       <div class="form-row">
         <label>Tahun lahir saja
-          <input type="number"
+          <input
+            type="number"
             name="birth_year"
             min="1000"
             max="2100"
             placeholder="Contoh: 1945"
-            value="${m?.birth_year || ""}">
+            value="${m?.birth_year || ""}"
+          >
         </label>
 
         <label>Tahun meninggal saja
-          <input type="number"
+          <input
+            type="number"
             name="death_year"
             min="1000"
             max="2100"
             placeholder="Contoh: 2010"
-            value="${m?.death_year || ""}">
+            value="${m?.death_year || ""}"
+          >
         </label>
       </div>
-      
+
       <div class="form-row">
         <label>Tempat lahir
-          <input name="birth_place"
-            value="${escapeHTML(m?.birth_place || "")}">
+          <input
+            name="birth_place"
+            value="${escapeHTML(m?.birth_place || "")}"
+          >
         </label>
+
         <label>Tanggal lahir
-          <input type="date" name="birth_date"
-            value="${m?.birth_date || ""}">
+          <input
+            type="date"
+            name="birth_date"
+            value="${m?.birth_date || ""}"
+          >
         </label>
       </div>
 
       <div class="form-row">
         <label>Tanggal meninggal
-          <input type="date" name="death_date"
-            value="${m?.death_date || ""}">
+          <input
+            type="date"
+            name="death_date"
+            value="${m?.death_date || ""}"
+          >
         </label>
+
         <label>Cabang keluarga
           <select name="branch_id">
             ${branches.map(b => `
@@ -548,6 +903,7 @@ function memberForm(memberId = null) {
             ${options(m?.father_id)}
           </select>
         </label>
+
         <label>Ibu
           <select name="mother_id">
             <option value="">Belum ditentukan</option>
@@ -569,10 +925,12 @@ function memberForm(memberId = null) {
       </label>
 
       <div class="form-actions">
-        <button type="button" class="outline-btn"
-          onclick="document.querySelector('#modal').close()">
-          Batal
-        </button>
+        <button
+          type="button"
+          class="outline-btn"
+          onclick="document.querySelector('#modal').close()"
+        >Batal</button>
+
         <button class="primary-btn">
           ${m ? "Simpan perubahan" : "Simpan anggota"}
         </button>
@@ -582,7 +940,7 @@ function memberForm(memberId = null) {
     </form>
   `);
 
-    const form = $("#member-form");
+  const form = $("#member-form");
 
   const birthYear = form.elements.birth_year;
   const birthDate = form.elements.birth_date;
@@ -614,6 +972,11 @@ function memberForm(memberId = null) {
   form.dataset.memberId = m?.id || "";
 }
 
+
+/* =========================================================
+   MENYIMPAN ANGGOTA
+========================================================= */
+
 async function saveMember(e) {
   e.preventDefault();
 
@@ -627,15 +990,21 @@ async function saveMember(e) {
     : null;
 
   if (photo?.size) {
-    const path = `members/${crypto.randomUUID()}-${photo.name.replace(/[^a-zA-Z0-9.-]/g, "_")}`;
-    const up = await db.storage.from("family-photos").upload(path, photo);
+    const path =
+      `members/${crypto.randomUUID()}-${photo.name.replace(/[^a-zA-Z0-9.-]/g, "_")}`;
+
+    const up = await db.storage
+      .from("family-photos")
+      .upload(path, photo);
 
     if (up.error) {
       f.querySelector(".form-message").textContent = up.error.message;
       return;
     }
 
-    photo_url = db.storage.from("family-photos").getPublicUrl(path).data.publicUrl;
+    photo_url = db.storage
+      .from("family-photos")
+      .getPublicUrl(path).data.publicUrl;
   }
 
   const row = {
@@ -668,7 +1037,13 @@ async function saveMember(e) {
   await loadData();
 }
 
+
+/* =========================================================
+   TOMBOL TAMBAH, EDIT, HAPUS ANGGOTA
+========================================================= */
+
 $("#add-member").addEventListener("click", () => memberForm());
+
 $("#member-grid").addEventListener("click", async e => {
   const editButton = e.target.closest("[data-edit-member]");
   const deleteButton = e.target.closest("[data-delete-member]");
@@ -707,12 +1082,181 @@ $("#member-grid").addEventListener("click", async e => {
   }
 });
 
-$("#add-branch").addEventListener("click",()=>{if(!requireAdmin())return;openModal("Tambah cabang keluarga",`<form id="branch-form" class="data-form"><label>Nama cabang *<input name="name" required placeholder="Contoh: Keturunan H. Ahmad"></label><label>Keterangan<textarea name="description"></textarea></label><div class="form-actions"><button class="primary-btn">Simpan cabang</button></div><p class="form-message"></p></form>`);$("#branch-form").addEventListener("submit",async e=>{e.preventDefault();const fd=new FormData(e.currentTarget);const {error}=await db.from("branches").insert({name:fd.get("name"),description:fd.get("description")});if(error){e.currentTarget.querySelector(".form-message").textContent=error.message;return;}$("#modal").close();await loadData();});});
-$("#add-event").addEventListener("click",()=>{if(!requireAdmin())return;openModal("Tambah event keluarga",`<form id="event-form" class="data-form"><label>Nama acara *<input name="title" required></label><div class="form-row"><label>Tanggal<input type="date" name="event_date"></label><label>Lokasi<input name="location"></label></div><label>Deskripsi<textarea name="description"></textarea></label><div class="form-actions"><button class="primary-btn">Simpan event</button></div><p class="form-message"></p></form>`);$("#event-form").addEventListener("submit",async e=>{e.preventDefault();const fd=new FormData(e.currentTarget);const {error}=await db.from("events").insert({title:fd.get("title"),event_date:fd.get("event_date")||null,location:fd.get("location"),description:fd.get("description")});if(error){e.currentTarget.querySelector(".form-message").textContent=error.message;return;}$("#modal").close();await loadData();});});
-$("#add-photo").addEventListener("click",()=>{if(!requireAdmin())return;openModal("Tambah foto galeri",`<form id="photo-form" class="data-form"><label>Keterangan foto<input name="caption"></label><label>Foto *<input type="file" name="photo" accept="image/*" required></label><div class="form-actions"><button class="primary-btn">Unggah foto</button></div><p class="form-message"></p></form>`);$("#photo-form").addEventListener("submit",async e=>{e.preventDefault();const fd=new FormData(e.currentTarget),file=fd.get("photo"),path=`gallery/${crypto.randomUUID()}-${file.name.replace(/[^a-zA-Z0-9.-]/g,"_")}`;const up=await db.storage.from("family-photos").upload(path,file);if(up.error){e.currentTarget.querySelector(".form-message").textContent=up.error.message;return;}const url=db.storage.from("family-photos").getPublicUrl(path).data.publicUrl;const {error}=await db.from("gallery").insert({caption:fd.get("caption"),image_url:url});if(error){e.currentTarget.querySelector(".form-message").textContent=error.message;return;}$("#modal").close();await loadData();});});
-(async()=>{await refreshSession();await loadData();})();
 
-// FORMULIR PERNIKAHAN
+/* =========================================================
+   TAMBAH CABANG KELUARGA
+========================================================= */
+
+$("#add-branch").addEventListener("click", () => {
+  if (!requireAdmin()) return;
+
+  openModal("Tambah cabang keluarga", `
+    <form id="branch-form" class="data-form">
+      <label>Nama cabang *
+        <input name="name" required placeholder="Contoh: Keturunan H. Ahmad">
+      </label>
+
+      <label>Keterangan
+        <textarea name="description"></textarea>
+      </label>
+
+      <div class="form-actions">
+        <button class="primary-btn">Simpan cabang</button>
+      </div>
+
+      <p class="form-message"></p>
+    </form>
+  `);
+
+  $("#branch-form").addEventListener("submit", async e => {
+    e.preventDefault();
+
+    const fd = new FormData(e.currentTarget);
+
+    const { error } = await db.from("branches").insert({
+      name: fd.get("name"),
+      description: fd.get("description")
+    });
+
+    if (error) {
+      e.currentTarget.querySelector(".form-message").textContent =
+        error.message;
+      return;
+    }
+
+    $("#modal").close();
+    await loadData();
+  });
+});
+
+
+/* =========================================================
+   TAMBAH EVENT KELUARGA
+========================================================= */
+
+$("#add-event").addEventListener("click", () => {
+  if (!requireAdmin()) return;
+
+  openModal("Tambah event keluarga", `
+    <form id="event-form" class="data-form">
+      <label>Nama acara *
+        <input name="title" required>
+      </label>
+
+      <div class="form-row">
+        <label>Tanggal
+          <input type="date" name="event_date">
+        </label>
+
+        <label>Lokasi
+          <input name="location">
+        </label>
+      </div>
+
+      <label>Deskripsi
+        <textarea name="description"></textarea>
+      </label>
+
+      <div class="form-actions">
+        <button class="primary-btn">Simpan event</button>
+      </div>
+
+      <p class="form-message"></p>
+    </form>
+  `);
+
+  $("#event-form").addEventListener("submit", async e => {
+    e.preventDefault();
+
+    const fd = new FormData(e.currentTarget);
+
+    const { error } = await db.from("events").insert({
+      title: fd.get("title"),
+      event_date: fd.get("event_date") || null,
+      location: fd.get("location"),
+      description: fd.get("description")
+    });
+
+    if (error) {
+      e.currentTarget.querySelector(".form-message").textContent =
+        error.message;
+      return;
+    }
+
+    $("#modal").close();
+    await loadData();
+  });
+});
+
+
+/* =========================================================
+   TAMBAH FOTO GALERI
+========================================================= */
+
+$("#add-photo").addEventListener("click", () => {
+  if (!requireAdmin()) return;
+
+  openModal("Tambah foto galeri", `
+    <form id="photo-form" class="data-form">
+      <label>Keterangan foto
+        <input name="caption">
+      </label>
+
+      <label>Foto *
+        <input type="file" name="photo" accept="image/*" required>
+      </label>
+
+      <div class="form-actions">
+        <button class="primary-btn">Unggah foto</button>
+      </div>
+
+      <p class="form-message"></p>
+    </form>
+  `);
+
+  $("#photo-form").addEventListener("submit", async e => {
+    e.preventDefault();
+
+    const fd = new FormData(e.currentTarget);
+    const file = fd.get("photo");
+
+    const path =
+      `gallery/${crypto.randomUUID()}-${file.name.replace(/[^a-zA-Z0-9.-]/g, "_")}`;
+
+    const up = await db.storage
+      .from("family-photos")
+      .upload(path, file);
+
+    if (up.error) {
+      e.currentTarget.querySelector(".form-message").textContent =
+        up.error.message;
+      return;
+    }
+
+    const url = db.storage
+      .from("family-photos")
+      .getPublicUrl(path).data.publicUrl;
+
+    const { error } = await db.from("gallery").insert({
+      caption: fd.get("caption"),
+      image_url: url
+    });
+
+    if (error) {
+      e.currentTarget.querySelector(".form-message").textContent =
+        error.message;
+      return;
+    }
+
+    $("#modal").close();
+    await loadData();
+  });
+});
+
+
+/* =========================================================
+   FORMULIR PERNIKAHAN
+========================================================= */
 
 const marriageButton = document.createElement("button");
 
@@ -726,11 +1270,10 @@ $("#add-member").insertAdjacentElement(
 );
 
 marriageButton.addEventListener("click", () => {
-
   if (!requireAdmin()) return;
 
   const memberOptions = members.map(m => `
-    <option value="${m.id}">
+    <option value="${escapeHTML(m.id)}">
       ${escapeHTML(m.full_name)}
     </option>
   `).join("");
@@ -738,16 +1281,14 @@ marriageButton.addEventListener("click", () => {
   openModal("Tambah Pernikahan", `
     <form id="marriage-form" class="data-form">
 
-      <label>
-        Nama Suami
+      <label>Nama Suami
         <select name="husband" id="husband-select" required>
           <option value="">Pilih suami</option>
           ${memberOptions}
         </select>
       </label>
 
-      <label>
-        Nama Istri
+      <label>Nama Istri
         <select name="wife" required>
           <option value="">Pilih istri</option>
           ${memberOptions}
@@ -755,8 +1296,7 @@ marriageButton.addEventListener("click", () => {
       </label>
 
       <div id="marriage-order-wrap" style="display:none;">
-        <label>
-          Urutan Pernikahan
+        <label>Urutan Pernikahan
           <input
             type="number"
             name="marriage_order"
@@ -768,11 +1308,11 @@ marriageButton.addEventListener("click", () => {
       </div>
 
       <div class="form-actions">
-        <button type="button"
+        <button
+          type="button"
           class="outline-btn"
-          onclick="document.querySelector('#modal').close()">
-          Batal
-        </button>
+          onclick="document.querySelector('#modal').close()"
+        >Batal</button>
 
         <button type="submit" class="primary-btn">
           Simpan Pernikahan
@@ -780,41 +1320,37 @@ marriageButton.addEventListener("click", () => {
       </div>
 
       <p class="form-message"></p>
-
     </form>
   `);
 
   const husbandSelect = $("#husband-select");
-const orderWrap = $("#marriage-order-wrap");
-const orderInput = $("#marriage-order");
+  const orderWrap = $("#marriage-order-wrap");
+  const orderInput = $("#marriage-order");
 
-husbandSelect.addEventListener("change", () => {
-  const husbandId = husbandSelect.value;
+  husbandSelect.addEventListener("change", () => {
+    const husbandId = husbandSelect.value;
 
-  const existingWives = spouseLinks.filter(
-    s => s.husband_id === husbandId
-  );
+    const existingWives = spouseLinks.filter(
+      s => s.husband_id === husbandId
+    );
 
-  if (existingWives.length === 0) {
-    orderWrap.style.display = "none";
-    orderInput.value = 1;
-    orderInput.disabled = true;
-  } else {
-    orderWrap.style.display = "block";
-    orderInput.disabled = false;
+    if (existingWives.length === 0) {
+      orderWrap.style.display = "none";
+      orderInput.value = 1;
+      orderInput.disabled = true;
+    } else {
+      orderWrap.style.display = "block";
+      orderInput.disabled = false;
 
-    const nextOrder = Math.max(
-      ...existingWives.map(
-        s => Number(s.marriage_order) || 1
-      )
-    ) + 1;
+      const nextOrder = Math.max(
+        ...existingWives.map(s => Number(s.marriage_order) || 1)
+      ) + 1;
 
-    orderInput.value = nextOrder;
-  }
-});
-  
+      orderInput.value = nextOrder;
+    }
+  });
+
   $("#marriage-form").addEventListener("submit", async e => {
-
     e.preventDefault();
 
     const form = e.currentTarget;
@@ -822,7 +1358,6 @@ husbandSelect.addEventListener("change", () => {
 
     const husband = fd.get("husband");
     const wife = fd.get("wife");
-
     const message = form.querySelector(".form-message");
 
     if (husband === wife) {
@@ -831,8 +1366,18 @@ husbandSelect.addEventListener("change", () => {
       return;
     }
 
-    const [member_a, member_b] =
-      [husband, wife].sort();
+    // Cegah hubungan pernikahan yang sama dimasukkan dua kali.
+    const alreadyExists = spouseLinks.some(s =>
+      s.husband_id === husband && s.wife_id === wife
+    );
+
+    if (alreadyExists) {
+      message.textContent =
+        "Hubungan pernikahan ini sudah tercatat.";
+      return;
+    }
+
+    const [member_a, member_b] = [husband, wife].sort();
 
     const { error } = await db
       .from("spouse_links")
@@ -841,10 +1386,8 @@ husbandSelect.addEventListener("change", () => {
         member_b,
         husband_id: husband,
         wife_id: wife,
-        marriage_order: Number(
-          fd.get("marriage_order") || 1
-        )
-    });
+        marriage_order: Number(fd.get("marriage_order") || 1)
+      });
 
     if (error) {
       message.textContent = error.message;
@@ -855,6 +1398,16 @@ husbandSelect.addEventListener("change", () => {
 
     alert("Hubungan pernikahan berhasil disimpan.");
 
+    await loadData();
   });
-
 });
+
+
+/* =========================================================
+   MEMULAI APLIKASI
+========================================================= */
+
+(async () => {
+  await refreshSession();
+  await loadData();
+})();
