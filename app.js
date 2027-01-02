@@ -674,8 +674,8 @@ function renderTree() {
         (parentY + Math.min(...children.map(c => c.top))) / 2;
 
       const childXs = children.map(c => c.x);
-      const leftX = Math.min(...childXs);
-      const rightX = Math.max(...childXs);
+      const leftX = Math.min(parentX, ...childXs);
+      const rightX = Math.max(parentX, ...childXs);
 
       // Garis turun dari orang tua dan garis mendatar saudara.
       paths.push(`
