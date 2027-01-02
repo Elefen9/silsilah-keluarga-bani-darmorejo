@@ -1354,9 +1354,10 @@ $("#add-photo").addEventListener("click", () => {
 
 
 /* =========================================================
-   FORMULIR PERNIKAHAN
+   FORMULIR PERNIKAHAN DAN EDIT URUTAN ISTRI
 ========================================================= */
 
+// Tombol tambah pernikahan.
 const marriageButton = document.createElement("button");
 
 marriageButton.type = "button";
@@ -1367,6 +1368,23 @@ $("#add-member").insertAdjacentElement(
   "afterend",
   marriageButton
 );
+
+// Tombol edit urutan istri.
+const editWifeOrderButton = document.createElement("button");
+
+editWifeOrderButton.type = "button";
+editWifeOrderButton.className = "outline-btn";
+editWifeOrderButton.textContent = "⚙️ Edit Urutan Istri";
+
+marriageButton.insertAdjacentElement(
+  "afterend",
+  editWifeOrderButton
+);
+
+
+/* =========================================================
+   TAMBAH PERNIKAHAN
+========================================================= */
 
 marriageButton.addEventListener("click", () => {
   if (!requireAdmin()) return;
@@ -1427,10 +1445,8 @@ marriageButton.addEventListener("click", () => {
   const orderInput = $("#marriage-order");
 
   husbandSelect.addEventListener("change", () => {
-    const husbandId = husbandSelect.value;
-
     const existingWives = spouseLinks.filter(
-      s => s.husband_id === husbandId
+      s => s.husband_id === husbandSelect.value
     );
 
     if (existingWives.length === 0) {
@@ -1441,11 +1457,12 @@ marriageButton.addEventListener("click", () => {
       orderWrap.style.display = "block";
       orderInput.disabled = false;
 
-      const nextOrder = Math.max(
-        ...existingWives.map(s => Number(s.marriage_order) || 1)
-      ) + 1;
-
-      orderInput.value = nextOrder;
+      orderInput.value =
+        Math.max(
+          ...existingWives.map(s =>
+            Number(s.marriage_order) || 1
+          )
+        ) + 1;
     }
   });
 
@@ -1465,7 +1482,6 @@ marriageButton.addEventListener("click", () => {
       return;
     }
 
-    // Cegah hubungan pernikahan yang sama dimasukkan dua kali.
     const alreadyExists = spouseLinks.some(s =>
       s.husband_id === husband && s.wife_id === wife
     );
@@ -1501,6 +1517,188 @@ marriageButton.addEventListener("click", () => {
   });
 });
 
+
+/* =========================================================
+   EDIT URUTAN ISTRI
+========================================================= */
+
+editWifeOrderButton.addEventListener("click", () => {
+  if (!requireAdmin()) return;
+
+  const husbands = [
+    ...new Set(spouseLinks.map(s => s.husband_id))
+  ];
+
+  if (!husbands.length) {
+    alert("Belum ada data pernikahan.");
+    return;
+  }
+
+  const husbandOptions = husbands.map(id => {
+    const person = members.find(m => m.id === id);
+
+    if (!person) return "";
+
+    return `
+      <option value="${escapeHTML(id)}">
+        ${escapeHTML(person.full_name)}
+      </option>
+    `;
+  }).join("");
+
+  openModal("Edit Urutan Istri", `
+    <form id="wife-order-form" class="data-form">
+
+      <label>Pilih suami
+        <select id="wife-order-husband" required>
+          <option value="">Pilih nama suami</option>
+          ${husbandOptions}
+        </select>
+      </label>
+
+      <div id="wife-order-list">
+        <p class="hint">
+          Pilih nama suami untuk melihat daftar istrinya.
+        </p>
+      </div>
+
+      <div class="form-actions">
+        <button
+          type="button"
+          class="outline-btn"
+          onclick="document.querySelector('#modal').close()"
+        >Batal</button>
+
+        <button type="submit" class="primary-btn">
+          Simpan Urutan
+        </button>
+      </div>
+
+      <p class="form-message"></p>
+    </form>
+  `);
+
+  const husbandSelect = $("#wife-order-husband");
+  const wifeList = $("#wife-order-list");
+  const form = $("#wife-order-form");
+
+  // Menampilkan daftar istri.
+  husbandSelect.addEventListener("change", () => {
+    const husbandId = husbandSelect.value;
+
+    const wives = spouseLinks
+      .filter(s => s.husband_id === husbandId)
+      .sort((a, b) =>
+        (a.marriage_order || 1) - (b.marriage_order || 1)
+      );
+
+    if (!wives.length) {
+      wifeList.innerHTML =
+        '<p class="hint">Belum ada istri tercatat.</p>';
+      return;
+    }
+
+    wifeList.innerHTML = `
+      <p class="hint">
+        Atur nomor urutan setiap istri.
+        Nomor harus berbeda dan dimulai dari 1.
+      </p>
+
+      ${wives.map(s => {
+        const wife = members.find(m => m.id === s.wife_id);
+
+        return `
+          <label>
+            ${escapeHTML(wife?.full_name || "Nama tidak ditemukan")}
+            <input
+              type="number"
+              class="wife-order-input"
+              data-wife-id="${escapeHTML(s.wife_id)}"
+              min="1"
+              step="1"
+              required
+              value="${Number(s.marriage_order) || 1}"
+            >
+          </label>
+        `;
+      }).join("")}
+    `;
+  });
+
+  // Menyimpan urutan baru.
+  form.addEventListener("submit", async e => {
+    e.preventDefault();
+
+    const husbandId = husbandSelect.value;
+    const message = form.querySelector(".form-message");
+
+    if (!husbandId) {
+      message.textContent = "Pilih nama suami terlebih dahulu.";
+      return;
+    }
+
+    const inputs = [
+      ...form.querySelectorAll(".wife-order-input")
+    ];
+
+    if (!inputs.length) {
+      message.textContent = "Daftar istri belum tersedia.";
+      return;
+    }
+
+    const orders = inputs.map(input => ({
+      wifeId: input.dataset.wifeId,
+      order: Number(input.value)
+    }));
+
+    // Pastikan nomor urutan valid dan tidak sama.
+    const numbers = orders.map(x => x.order);
+
+    if (
+      orders.some(x =>
+        !Number.isInteger(x.order) || x.order < 1
+      )
+    ) {
+      message.textContent =
+        "Nomor urutan harus berupa bilangan bulat mulai dari 1.";
+      return;
+    }
+
+    if (new Set(numbers).size !== numbers.length) {
+      message.textContent =
+        "Nomor urutan tidak boleh sama.";
+      return;
+    }
+
+    // Simpan perubahan satu per satu.
+    for (const item of orders) {
+      const [member_a, member_b] = [
+        husbandId,
+        item.wifeId
+      ].sort();
+
+      const { error } = await db
+        .from("spouse_links")
+        .update({
+          marriage_order: item.order
+        })
+        .eq("member_a", member_a)
+        .eq("member_b", member_b);
+
+      if (error) {
+        message.textContent =
+          "Gagal menyimpan urutan: " + error.message;
+        return;
+      }
+    }
+
+    $("#modal").close();
+
+    alert("Urutan istri berhasil diperbarui.");
+
+    await loadData();
+  });
+});
 
 /* =========================================================
    MEMULAI APLIKASI
