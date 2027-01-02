@@ -192,3 +192,89 @@
   stroke: #9aaa9b;
   stroke-width: 2;
 }
+
+/* PERBAIKAN AKHIR BAGAN SILSILAH */
+
+#tree-area .tree-canvas {
+  position: relative;
+  width: max-content;
+  min-width: 100%;
+  padding: 35px 45px;
+  box-sizing: border-box;
+  isolation: isolate;
+}
+
+#tree-area .tree-generations {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 90px;
+  width: max-content;
+  min-width: 100%;
+}
+
+#tree-area .tree-level {
+  display: flex !important;
+  flex-direction: row !important;
+  flex-wrap: nowrap !important;
+  align-items: flex-start !important;
+  justify-content: center !important;
+  gap: 55px !important;
+  width: max-content;
+  min-width: 100%;
+  margin: 0;
+}
+
+#tree-area .family-group {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex: 0 0 auto !important;
+}
+
+#tree-area .family-people {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  position: relative;
+}
+
+#tree-area .tree-node {
+  width: 180px;
+  min-width: 180px;
+  min-height: 72px;
+  flex-shrink: 0 !important;
+  position: relative;
+  background: #f7f8f4;
+}
+
+#tree-area .tree-lines {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 1;
+  display: block;
+  overflow: visible;
+  pointer-events: none;
+}
+
+#tree-area .tree-lines .line-parent {
+  fill: none;
+  stroke: #738b79;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 1;
+}
+
+#tree-area .tree-lines .line-spouse {
+  fill: none;
+  stroke: #b57d4b;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  opacity: 1;
+}
