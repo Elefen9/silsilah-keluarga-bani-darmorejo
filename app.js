@@ -391,12 +391,12 @@ function renderTree() {
     generations.get(depth).push(key);
   }
 
+  
   const depths = [...generations.keys()].sort((a, b) => a - b);
 
-  // Mengurutkan keluarga anak berdasarkan posisi orang tua.
+  // Urutkan cabang berdasarkan posisi orang tua sebenarnya.
   for (let i = 0; i < depths.length; i++) {
-    const depth = depths[i];
-    const keys = generations.get(depth);
+    const keys = generations.get(depths[i]);
 
     if (i === 0) {
       keys.sort((a, b) =>
@@ -405,24 +405,41 @@ function renderTree() {
       continue;
     }
 
-    const previousDepth = depths[i - 1];
-    const previousKeys = generations.get(previousDepth);
-    const previousIndex = new Map(
-      previousKeys.map((key, index) => [key, index])
-    );
+    const positions = new Map();
+    let position = 0;
 
-    function parentPosition(key) {
-      const positions = [...groups.get(key).parents]
-        .map(parentKey => previousIndex.get(parentKey))
-        .filter(index => index !== undefined);
+    // Catat posisi setiap orang, bukan kelompok keluarga.
+    for (let j = 0; j < i; j++) {
+      for (const key of generations.get(depths[j])) {
+        for (const person of orderedPeople(key)) {
+          positions.set(person.id, position++);
+        }
+        position += 0.5;
+      }
+    }
 
-      return positions.length
-        ? Math.min(...positions)
+    function familyPosition(key) {
+      const candidates = groups.get(key).people
+        .map(m => {
+          const parents = [
+            positions.get(m.father_id),
+            positions.get(m.mother_id)
+          ].filter(p => p !== undefined);
+
+          if (!parents.length) return null;
+
+          return parents.reduce((a, b) => a + b, 0)
+            / parents.length;
+        })
+        .filter(p => p !== null);
+
+      return candidates.length
+        ? Math.min(...candidates)
         : Number.MAX_SAFE_INTEGER;
     }
 
     keys.sort((a, b) =>
-      parentPosition(a) - parentPosition(b) ||
+      familyPosition(a) - familyPosition(b) ||
       birthOrder(a).localeCompare(birthOrder(b))
     );
   }
