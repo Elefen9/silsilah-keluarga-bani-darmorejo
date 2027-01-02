@@ -522,6 +522,7 @@ function renderTree() {
   area.innerHTML = html;
 
   // Menggambar garis berdasarkan posisi kotak sebenarnya.
+  
   function drawLines() {
     const canvas = area.querySelector(".tree-canvas");
     const svg = area.querySelector(".tree-lines");
@@ -544,47 +545,54 @@ function renderTree() {
         left: r.left - rect.left,
         right: r.right - rect.left,
         top: r.top - rect.top,
-        bottom: r.bottom - rect.top
+        bottom: r.bottom - rect.top,
+        y: r.top - rect.top + r.height / 2
       };
     }
 
+    const personNodes = new Map();
+    const familyNodes = new Map();
+
+    canvas.querySelectorAll(".tree-node").forEach(el => {
+      personNodes.set(el.dataset.personId, el);
+    });
+
+    canvas.querySelectorAll(".family-group").forEach(el => {
+      familyNodes.set(el.dataset.familyId, el);
+    });
+
     const paths = [];
 
-    // Garis pasangan suami dan istri.
-    for (const key of groups.keys()) {
-      const family = canvas.querySelector(
-        `[data-family-id="${CSS.escape(key)}"]`
+    function addPath(d, className) {
+      paths.push(
+        `<path d="${d}" class="${className}"/>`
       );
-
-      if (!family) continue;
-
-      const people = [
-        ...family.querySelectorAll(".tree-node")
-      ];
-
-      if (people.length < 2) continue;
-
-      const first = position(people[0]);
-      const last = position(people[people.length - 1]);
-
-      const y = first.top + (first.bottom - first.top) / 2;
-
-      paths.push(`
-        <path
-          d="M ${first.x} ${y} H ${last.x}"
-          class="line-spouse"
-        />
-      `);
     }
 
-    /*
-      PENTING:
-      Kelompok saudara sekarang dibuat berdasarkan ID ayah dan ibu
-      yang benar-benar tercatat pada setiap anggota.
+    // Garis pasangan.
+    for (const s of links) {
+      const husband = personNodes.get(s.husband_id);
+      const wife = personNodes.get(s.wife_id);
 
-      Jadi anak dari istri pertama dan anak dari istri kedua
-      tidak akan tercampur meskipun ayahnya sama.
-    */
+      if (!husband || !wife) continue;
+
+      const a = position(husband);
+      const b = position(wife);
+
+      if (a.x < b.x) {
+        addPath(
+          `M ${a.right} ${a.y} H ${b.left}`,
+          "line-spouse"
+        );
+      } else {
+        addPath(
+          `M ${b.right} ${b.y} H ${a.left}`,
+          "line-spouse"
+        );
+      }
+    }
+
+    // Kelompok saudara berdasarkan ayah dan ibu.
     const siblingGroups = new Map();
 
     for (const child of list) {
@@ -598,109 +606,126 @@ function renderTree() {
         motherId
       ]);
 
-      const childKey = find(child.id);
-
       if (!siblingGroups.has(signature)) {
         siblingGroups.set(signature, {
           fatherId,
           motherId,
-          children: new Set()
+          children: []
         });
       }
 
-      siblingGroups.get(signature).children.add(childKey);
+      siblingGroups.get(signature).children.push(child);
     }
 
-    // Gambar jalur untuk setiap pasangan orang tua.
-    for (const siblingGroup of siblingGroups.values()) {
-      const parentElements = [];
+    const routes = [];
 
-      // Ambil kotak ayah yang tepat.
-      if (siblingGroup.fatherId && ids.has(siblingGroup.fatherId)) {
-        const fatherNode = canvas.querySelector(
-          `[data-person-id="${CSS.escape(siblingGroup.fatherId)}"]`
-        );
+    for (const group of siblingGroups.values()) {
+      const parents = [
+        personNodes.get(group.fatherId),
+        personNodes.get(group.motherId)
+      ].filter(Boolean).map(position);
 
-        if (fatherNode) {
-          parentElements.push(fatherNode);
-        }
-      }
+      if (!parents.length) continue;
 
-      // Ambil kotak ibu yang tepat.
-      if (siblingGroup.motherId && ids.has(siblingGroup.motherId)) {
-        const motherNode = canvas.querySelector(
-          `[data-person-id="${CSS.escape(siblingGroup.motherId)}"]`
-        );
-
-        if (motherNode) {
-          parentElements.push(motherNode);
-        }
-      }
-
-      if (!parentElements.length) continue;
-
-      // Titik tengah berdasarkan kotak orang tua yang sebenarnya.
-      const parentPositions = parentElements.map(position);
-
-      const parentX =
-        parentPositions.reduce((sum, p) => sum + p.x, 0) /
-        parentPositions.length;
-
-      const parentY = Math.max(
-        ...parentPositions.map(p => p.bottom)
-      );
-
-      // Ambil kotak anak-anak dari pasangan tersebut.
-      const children = [...siblingGroup.children]
-        .map(key => {
-          const el = canvas.querySelector(
-            `[data-family-id="${CSS.escape(key)}"]`
-          );
-
-          if (!el) return null;
-
-          const p = position(el);
-
-          return {
-            x: p.x,
-            top: p.top
-          };
-        })
-        .filter(Boolean);
+      const children = group.children
+        .map(child => personNodes.get(child.id))
+        .filter(Boolean)
+        .map(position);
 
       if (!children.length) continue;
 
+      const parentX =
+        parents.reduce((sum, p) => sum + p.x, 0) /
+        parents.length;
+
+      const parentY = Math.max(
+        ...parents.map(p => p.bottom)
+      );
+
+      const childTop = Math.min(
+        ...children.map(c => c.top)
+      );
+
+      const left = Math.min(
+        parentX,
+        ...children.map(c => c.x)
+      );
+
+      const right = Math.max(
+        parentX,
+        ...children.map(c => c.x)
+      );
+
+      routes.push({
+        parentX,
+        parentY,
+        childTop,
+        left,
+        right,
+        children,
+        lane: 0
+      });
+    }
+
+    // Pisahkan jalur mendatar yang bertumpuk.
+    routes.sort((a, b) =>
+      a.parentY - b.parentY || a.left - b.left
+    );
+
+    const assigned = [];
+
+    for (const route of routes) {
+      let lane = 0;
+
+      while (
+        assigned.some(other =>
+          other.parentY === route.parentY &&
+          other.lane === lane &&
+          route.left <= other.right + 12 &&
+          route.right >= other.left - 12
+        )
+      ) {
+        lane++;
+      }
+
+      route.lane = lane;
+      assigned.push(route);
+    }
+
+    // Gambar jalur setiap pasangan orang tua.
+    for (const route of routes) {
+      const {
+        parentX,
+        parentY,
+        childTop,
+        left,
+        right,
+        children,
+        lane
+      } = route;
+
+      const available = childTop - parentY;
+
+      if (available <= 0) continue;
+
       const branchY =
-        (parentY + Math.min(...children.map(c => c.top))) / 2;
+        parentY + available * 0.25 +
+        Math.min(lane * 10, available * 0.5);
 
-      const childXs = children.map(c => c.x);
-      const leftX = Math.min(parentX, ...childXs);
-      const rightX = Math.max(parentX, ...childXs);
+      addPath(
+        `M ${parentX} ${parentY}
+         V ${branchY}
+         M ${left} ${branchY}
+         H ${right}`,
+        "line-parent"
+      );
 
-      // Garis turun dari orang tua dan garis mendatar saudara.
-      paths.push(`
-        <path
-          d="
-            M ${parentX} ${parentY}
-            V ${branchY}
-            M ${leftX} ${branchY}
-            H ${rightX}
-          "
-          class="line-parent"
-        />
-      `);
-
-      // Garis menuju masing-masing anak.
       for (const child of children) {
-        paths.push(`
-          <path
-            d="
-              M ${child.x} ${branchY}
-              V ${child.top}
-            "
-            class="line-parent"
-          />
-        `);
+        addPath(
+          `M ${child.x} ${branchY}
+           V ${child.top}`,
+          "line-parent"
+        );
       }
     }
 
